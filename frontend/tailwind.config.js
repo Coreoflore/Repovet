@@ -3,14 +3,17 @@ export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
-      colors: {
-        ink: '#0b1120',
-        panel: '#111827'
+      colors: Object.fromEntries(
+        ['acid', 'ink', 'paper', 'secondary', 'line', 'field', 'danger', 'dim', 'edge'].map(
+          (key) => [key, 'var(--' + key + ')']
+        )
+      ),
+      fontFamily: {
+        sans: ['"Geist Variable"', 'system-ui', 'sans-serif'],
+        display: ['"Barlow Condensed"', 'Impact', 'sans-serif'],
+        mono: ['"IBM Plex Mono"', 'monospace'],
       },
-      boxShadow: {
-        glow: '0 0 0 1px rgba(103,232,249,0.08), 0 24px 70px rgba(0,0,0,0.25)'
-      }
-    }
+    },
   },
-  plugins: []
+  plugins: [],
 };

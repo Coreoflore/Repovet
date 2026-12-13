@@ -2,128 +2,82 @@ import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getSession, saveAnswer, requestReport, deleteSession } from '../services/api.js';
 import InterviewChat from '../components/InterviewChat.jsx';
+import { Loading, Failure } from '../components/Shell.jsx';
 
-export default function InterviewPage({ onAddToHistory }) {
+export default function InterviewPage({ onAddToHistory, onDeleteFromHistory }) {
   const { sessionId } = useParams();
   const navigate = useNavigate();
   const [session, setSession] = useState(null);
-  const [initialIndex, setInitialIndex] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isReporting, setIsReporting] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState('');
-
   useEffect(() => {
-    const controller = new AbortController();
-
-    async function loadSession() {
-      setIsLoading(true);
-      setError('');
-      try {
-        const data = await getSession(sessionId);
-        if (controller.signal.aborted) return;
-        if (data.status === 'completed') {
-          // If already completed, go straight to report
-          navigate(`/report/${sessionId}`, { replace: true });
-          return;
-        }
-        setSession(data);
-        setInitialIndex(data.answeredCount || 0);
-      } catch (err) {
-        if (controller.signal.aborted) return;
-        setError(err.message || 'Failed to load interview session.');
-      } finally {
-        if (!controller.signal.aborted) setIsLoading(false);
-      }
-    }
-    if (sessionId) {
-      loadSession();
-    }
-
-    return () => controller.abort();
-  }, [sessionId, navigate]);
-
-  async function handleAnswer(questionId, answerText) {
+    let active = true;
     setError('');
-    await saveAnswer(sessionId, questionId, answerText);
+    getSession(sessionId)
+      .then((data) => {
+        if (!active) return;
+        if (data.status === 'completed') navigate('/report/' + sessionId, { replace: true });
+        else setSession(data);
+      })
+      .catch((e) => {
+        if (active) setError(e.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [sessionId, attempt, navigate]);
+  useEffect(() => {
+    if (!session?.questions?.length) {
+      const leave = () => navigate('/');
+      window.addEventListener('requestExitInterview', leave);
+      return () => window.removeEventListener('requestExitInterview', leave);
+    }
+  }, [session, navigate]);
+  async function finish() {
+    const report = await requestReport(sessionId);
+    onAddToHistory({
+      sessionId,
+      targetRole: session.targetRole,
+      createdAt: new Date().toISOString(),
+      report,
+    });
+    navigate('/report/' + sessionId, { replace: true });
   }
-
-  async function handleFinish() {
-    setError('');
-    setIsReporting(true);
+  async function cancel() {
+    await deleteSession(sessionId);
+    onDeleteFromHistory(sessionId);
     try {
-      const reportData = await requestReport(sessionId);
-      if (onAddToHistory) {
-        onAddToHistory({
-          sessionId,
-          targetRole: session?.targetRole,
-          createdAt: new Date().toISOString(),
-          report: reportData
-        });
-      }
-      navigate(`/report/${sessionId}`);
-    } catch (err) {
-      setError(err.message || 'Failed to generate your evaluation report.');
-      throw err;
-    } finally {
-      setIsReporting(false);
-    }
-  }
-
-  async function handleCancel() {
-    setError('');
-    try {
-      await deleteSession(sessionId);
+      session.questions.forEach((_, i) =>
+        localStorage.removeItem('repovet:draft:' + sessionId + ':' + i)
+      );
     } catch {
-      // Ignore background cleanup errors, we want to exit locally anyway.
+      /* Draft storage may be blocked. */
     }
     navigate('/', { replace: true });
   }
-
-  if (isLoading) {
+  const retry = () => {
+    setSession(null);
+    setAttempt((n) => n + 1);
+  };
+  if (error) return <Failure title="Couldn’t load this interview" message={error} retry={retry} />;
+  if (!session) return <Loading>Loading your interview…</Loading>;
+  if (!session.questions?.length)
     return (
-      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 text-center">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-cyan-300 border-t-transparent" />
-        <p className="text-sm text-slate-400">Loading interview session details...</p>
-      </div>
+      <Failure
+        title="No questions available"
+        message="Reload this interview or start a new one from home."
+        retry={retry}
+      />
     );
-  }
-
-  if (error) {
-    return (
-      <div className="mx-auto max-w-2xl py-12">
-        <div className="rounded-3xl border border-rose-400/30 bg-rose-400/10 p-8 text-center">
-          <h1 className="text-2xl font-semibold text-white">Oops! Something went wrong.</h1>
-          <p className="mt-3 text-sm leading-6 text-rose-100/80">{error}</p>
-          <button
-            onClick={() => navigate('/')}
-            className="mt-6 rounded-xl bg-slate-800 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-700"
-          >
-            Return Home
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="relative">
-      {error && (
-        <div className="mx-auto mb-6 max-w-3xl rounded-xl border border-rose-400/30 bg-rose-400/10 px-4 py-3 text-sm text-rose-200">
-          {error}
-        </div>
-      )}
-
-      {session && (
-        <InterviewChat
-          questions={session.questions}
-          sessionId={sessionId}
-          onAnswer={handleAnswer}
-          onFinish={handleFinish}
-          isFinishing={isReporting}
-          onCancel={handleCancel}
-          initialIndex={initialIndex}
-        />
-      )}
-    </div>
+    <InterviewChat
+      questions={session.questions}
+      sessionId={sessionId}
+      targetRole={session.targetRole}
+      initialIndex={session.answeredCount || 0}
+      onAnswer={(id, text) => saveAnswer(sessionId, id, text)}
+      onFinish={finish}
+      onCancel={cancel}
+    />
   );
 }

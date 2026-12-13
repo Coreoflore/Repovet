@@ -19,6 +19,15 @@ const apiTarget = process.env.VITE_API_URL || `http://localhost:${readBackendPor
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('/three/build/')) return 'webgl';
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {
@@ -33,11 +42,15 @@ export default defineConfig({
             console.warn('Vite proxy error:', err.message);
             if (!res.headersSent) {
               res.writeHead(502, { 'Content-Type': 'application/json' });
-              res.end(JSON.stringify({ error: `Backend connection failed (${err.message}). Make sure the backend is running.` }));
+              res.end(
+                JSON.stringify({
+                  error: `Backend connection failed (${err.message}). Make sure the backend is running.`,
+                })
+              );
             }
           });
-        }
-      }
-    }
-  }
+        },
+      },
+    },
+  },
 });

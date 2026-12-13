@@ -1,67 +1,84 @@
-export default function SessionHistory({ items, onOpen }) {
-  if (!Array.isArray(items) || items.length === 0) return null;
+import { ArrowUpRight, ArrowUp } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
+export function describeSession(item) {
+  const date = new Date(item.createdAt);
+  return Number.isNaN(date.valueOf())
+    ? 'Saved report'
+    : date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+export default function SessionHistory({ items, onOpen, onStart }) {
   return (
-    <div className="pb-8">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <span className="text-xs font-semibold uppercase tracking-wider text-cyan-400">Workspace History</span>
-          <h2 className="mt-1 text-2xl font-bold text-white sm:text-3xl">Recent Interview Reports</h2>
-          <p className="mt-1 text-xs text-slate-500">Reopen or review previous candidate evaluation reports stored locally.</p>
-        </div>
-        <p className="text-2xs text-slate-500 font-medium bg-slate-900 border border-white/5 rounded-full px-3 py-1 font-mono">
-          Local Storage Session Cache
-        </p>
+    <section tabIndex={-1} id="reports" className="workspace rule" aria-labelledby="reports-title">
+      <div className="split mb-4">
+        <h2 className="title" id="reports-title">
+          Recent reports
+        </h2>
+        <Link
+          to="/"
+          className="quiet"
+          onClick={(e) => {
+            e.preventDefault();
+            window.scrollTo(0, 0);
+            document.querySelector('header a')?.focus();
+          }}
+        >
+          Back to top <ArrowUp size={16} />
+        </Link>
       </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((item) => {
-          const score = item.report?.answer_quality?.substantive_count;
-          const total = item.report?.answer_quality?.answered_count;
-          const level = item.report?.recommended_level || 'Needs Review';
-          const dateStr = item.createdAt ? new Date(item.createdAt).toLocaleDateString(undefined, {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric'
-          }) : 'Saved report';
-
-          return (
-            <button
-              key={item.sessionId}
-              type="button"
-              onClick={() => onOpen(item)}
-              className="group relative flex flex-col justify-between rounded-2xl border border-white/5 bg-gradient-to-b from-white/[0.035] to-transparent p-5 text-left transition-all duration-300 hover:-translate-y-1 hover:border-cyan-500/30 hover:bg-cyan-500/[0.015] hover:shadow-[0_8px_30px_rgba(6,182,212,0.04)]"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate rounded-md bg-cyan-300/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-cyan-300">
-                    {item.targetRole || 'Engineer'}
-                  </span>
-                  <span className="text-[10px] text-slate-500 group-hover:text-slate-400 font-mono transition-colors">
-                    {dateStr}
-                  </span>
-                </div>
-                <h3 className="mt-4 text-base font-semibold text-slate-200 transition-colors group-hover:text-white leading-snug">
-                  {level}
-                </h3>
-              </div>
-
-              <div className="mt-6 flex items-center justify-between border-t border-white/5 pt-4">
-                <span className="text-2xs text-slate-500 font-medium">Evaluation Verdict</span>
-                {total ? (
-                  <span className="text-2xs font-semibold text-emerald-400">
-                    {score} of {total} Verified
-                  </span>
-                ) : (
-                  <span className="text-2xs font-semibold text-cyan-300">
-                    Report Loaded
-                  </span>
-                )}
-              </div>
-            </button>
-          );
-        })}
-      </div>
-    </div>
+      {!items.length ? (
+        <>
+          <p className="text-secondary">
+            Your last six reports will appear here on this browser after you finish an interview.
+          </p>
+          <button className="quiet mt-3" onClick={onStart}>
+            Set up an interview <ArrowUpRight size={17} />
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="hint mb-7">
+            Up to six recent sessions from this browser. Open a session to review your answers.
+          </p>
+          <ul>
+            {items.map((item) => {
+              const quality = item.report?.answer_quality;
+              return (
+                <li key={item.sessionId} className="rule">
+                  <button
+                    type="button"
+                    className="w-full group grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[9rem_minmax(0,1fr)_auto_auto] text-left gap-x-6 gap-y-2 items-center py-5"
+                    onClick={() => onOpen(item)}
+                  >
+                    <span className="measure text-secondary">{describeSession(item)}</span>
+                    <span className="min-w-0 row-start-2 sm:row-start-auto">
+                      <span className="block text-lg font-semibold group-hover:text-acid">
+                        {item.targetRole || 'Interview'}
+                      </span>
+                      <span className="hint">
+                        {item.report?.recommended_level || 'View feedback'}
+                      </span>
+                    </span>
+                    {quality?.answered_count > 0 && (
+                      <span className="hint flex flex-wrap gap-1">
+                        <span className="measure">
+                          {quality.substantive_count ?? 0}/{quality.answered_count}
+                        </span>{' '}
+                        detailed answers
+                      </span>
+                    )}
+                    <ArrowUpRight
+                      className="row-start-1 row-span-3 col-start-2 sm:row-span-1 sm:col-start-4 self-center group-hover:text-acid"
+                      size={21}
+                    />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }

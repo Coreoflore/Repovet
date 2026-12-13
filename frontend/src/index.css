@@ -1,68 +1,364 @@
+@import '@fontsource/barlow-condensed/latin-800.css';
+@import '@fontsource-variable/geist/index.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  font-family: 'Plus Jakarta Sans', Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --acid: #e4fa38;
+  --ink: #171814;
+  --paper: #f5f5ef;
+  --secondary: #bfc1b6;
+  --dim: #a7aa9e;
+  --line: #41433b;
+  --edge: #838779;
+  --field: #22231e;
+  --danger: #ff9c86;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
   color-scheme: dark;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+  scrollbar-color: var(--edge) var(--ink);
 }
-
-* { box-sizing: border-box; }
-
-body { margin: 0; min-width: 320px; }
-
-button, input, select, textarea { font: inherit; }
-
+@layer base {
+  body {
+    @apply bg-ink text-paper font-sans antialiased;
+    min-width: 320px;
+  }
+  ::selection {
+    @apply bg-acid text-ink;
+  }
+  .day ::selection {
+    @apply bg-ink text-acid;
+  }
+  :focus-visible {
+    outline: 2px solid var(--acid);
+    outline-offset: 4px;
+  }
+  .day :focus-visible {
+    outline-color: var(--ink);
+  }
+  [tabindex='-1']:focus {
+    outline: 0;
+  }
+  button,
+  a,
+  summary {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      color 0.15s,
+      background-color 0.15s,
+      border-color 0.15s,
+      transform 0.15s var(--ease);
+  }
+  button:not(:disabled):active,
+  .action:active {
+    transform: translateY(2px);
+  }
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  a,
+  button {
+    @apply font-medium;
+  }
+  textarea,
+  input {
+    caret-color: var(--acid);
+  }
+  svg {
+    flex-shrink: 0;
+  }
+  p,
+  h1,
+  h2,
+  h3,
+  h4,
+  summary,
+  li,
+  button,
+  label,
+  blockquote {
+    overflow-wrap: anywhere;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  details[open] > summary .disclosure {
+    transform: rotate(180deg);
+  }
+  dialog {
+    background: var(--field);
+    color: var(--paper);
+    margin: auto;
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.65);
+  }
+  [hidden] {
+    display: none !important;
+  }
+}
 @layer components {
-  .input-field {
-    @apply w-full rounded-xl border border-slate-700 bg-slate-950/60 px-4 py-3 text-sm text-slate-100 outline-none transition placeholder:text-slate-600;
+  .frame {
+    width: min(89%, 1512px);
+    margin-inline: auto;
   }
-
-  .input-field:focus {
-    border-color: rgb(103 232 249 / 0.7);
-    box-shadow: 0 0 0 2px rgb(103 232 249 / 0.1);
+  .workspace {
+    width: min(89%, 800px);
+    margin-inline: auto;
+    padding-block: clamp(2rem, 6vw, 5rem);
+  }
+  .title {
+    @apply font-display uppercase font-extrabold;
+    font-size: 3.75rem;
+    line-height: 1;
+    letter-spacing: -0.025em;
+  }
+  .heading {
+    @apply text-xl font-semibold tracking-tight;
+  }
+  .measure {
+    @apply font-mono text-sm tabular-nums;
+  }
+  .hint {
+    @apply text-sm leading-relaxed text-secondary;
+  }
+  .action,
+  .secondary,
+  .quiet,
+  .icon-button {
+    @apply inline-flex items-center justify-center gap-2 text-[0.9375rem] font-semibold;
+    min-height: 44px;
+  }
+  .action,
+  .secondary {
+    @apply rounded-md px-5 py-3;
+  }
+  .action {
+    @apply bg-acid text-ink;
+    gap: 1.5rem;
+  }
+  .action:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--acid), white 25%);
+  }
+  .action > svg {
+    transition: transform 0.25s var(--ease);
+  }
+  .action:hover:not(:disabled) > svg {
+    transform: translateX(3px);
+  }
+  .secondary {
+    @apply border border-edge text-paper;
+  }
+  .secondary:hover:not(:disabled) {
+    @apply bg-line border-paper;
+  }
+  .quiet {
+    @apply text-secondary font-medium text-sm;
+  }
+  .icon-button {
+    @apply w-11 rounded-md;
+  }
+  .quiet:hover:not(:disabled) {
+    @apply text-acid;
+  }
+  .icon-button:hover:not(:disabled) {
+    @apply bg-line;
+  }
+  .field {
+    @apply block w-full min-w-0 rounded-md border border-edge bg-field px-4 py-3 text-base text-paper;
+    transition: border-color 0.15s;
+  }
+  .field::placeholder {
+    color: var(--dim);
+    opacity: 1;
+  }
+  .field:hover:not(:disabled) {
+    @apply border-secondary;
+  }
+  .field:focus {
+    outline: 2px solid var(--acid);
+    outline-offset: 1px;
+    border-color: transparent;
+  }
+  .field[aria-invalid='true'] {
+    border-color: var(--danger);
+  }
+  .field:disabled,
+  fieldset:disabled {
+    opacity: 0.72;
+  }
+  .label {
+    @apply block mb-2 font-medium text-base;
+  }
+  .error {
+    @apply text-danger text-sm leading-6 mt-2;
+  }
+  .split {
+    @apply flex flex-wrap items-center justify-between gap-3;
+  }
+  .rule {
+    @apply border-t border-line;
+  }
+  .arrival {
+    animation: arrive 0.32s var(--ease) both;
+  }
+  .skeleton {
+    @apply rounded-sm bg-line;
+    animation: pulse 1.4s ease-in-out alternate infinite;
+  }
+  .busy {
+    animation: spin 0.95s linear infinite;
+  }
+  .dialog {
+    @apply fixed w-[calc(100%-2rem)] max-w-md rounded-lg border border-line p-6 sm:p-8;
+  }
+  .dialog[open] {
+    animation: arrive 0.2s var(--ease) both;
+  }
+  .press.danger {
+    @apply bg-danger text-ink;
+  }
+  .press.danger:hover:not(:disabled) {
+    @apply bg-paper;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes pulse {
+  to {
+    opacity: 0.45;
+  }
+}
+@media (max-width: 639px) {
+  .title {
+    font-size: 2.75rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  button:active:not(.callout),
+  .action:active,
+  .start:hover svg,
+  .action:hover:not(:disabled) svg {
+    transform: none !important;
+  }
+  .callout:active {
+    transform: translate(-50%, -50%) !important;
   }
 }
 
-@keyframes float-slow {
-  0%, 100% {
-    transform: translate(0, 0) scale(1);
-  }
-  33% {
-    transform: translate(30px, -50px) scale(1.08);
-  }
-  66% {
-    transform: translate(-20px, 20px) scale(0.96);
+.plate {
+  transform: translateY(var(--offset));
+  animation: align-plates 1.8s ease-in-out infinite;
+}
+@keyframes align-plates {
+  50% {
+    transform: translateY(calc(var(--offset) * 0.54 + 6px));
   }
 }
-
-@keyframes float-delayed {
-  0%, 100% {
-    transform: translate(0, 0) scale(1);
-  }
-  33% {
-    transform: translate(-40px, 40px) scale(0.92);
-  }
-  66% {
-    transform: translate(20px, -30px) scale(1.1);
-  }
+input[type='number'] {
+  appearance: textfield;
 }
-
-.animate-float-slow {
-  animation: float-slow 20s ease-in-out infinite;
+input::-webkit-inner-spin-button {
+  appearance: none;
 }
-
-.animate-float-delayed {
-  animation: float-delayed 25s ease-in-out infinite;
+.markdown {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  line-height: 1.65;
 }
-
-/* Hide scrollbar utility */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
+.markdown > * + * {
+  margin-top: 0.85em;
 }
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+.markdown ul,
+.markdown ol {
+  padding-left: 1.5em;
+  list-style: disc;
+}
+.markdown ol {
+  list-style: decimal;
+}
+.markdown strong,
+.markdown h3,
+.markdown h4 {
+  font-weight: 650;
+  color: var(--paper);
+}
+.markdown a {
+  color: var(--acid);
+  text-decoration: underline;
+}
+.markdown blockquote {
+  padding-left: 1em;
+  font-style: italic;
+  color: var(--secondary);
+}
+.markdown code {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.91em;
+  background: var(--field);
+  border-radius: 3px;
+  padding: 0.1em 0.25em;
+}
+.markdown pre {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 1rem;
+  background: var(--field);
+  border-radius: 6px;
+  line-height: 1.6;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  text-align: left;
+}
+.markdown pre code {
+  background: none;
+  padding: 0;
+}
+.markdown pre[data-lang]::before {
+  content: attr(data-lang);
+  display: block;
+  color: var(--secondary);
+  font-size: 0.75rem;
+  margin-bottom: 0.625rem;
+}
+.markdown hr {
+  border-color: var(--line);
+}
+.markdown table {
+  max-width: 100%;
+  overflow: auto;
+  display: block;
+}
+.markdown li + li {
+  margin-top: 0.4em;
 }

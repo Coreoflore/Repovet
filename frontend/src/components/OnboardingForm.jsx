@@ -1,6 +1,21 @@
 import { useState, useEffect, useRef } from 'react';
 import { createSession, uploadResume } from '../services/api.js';
 
+import {
+  ArrowRight,
+  ArrowLeft,
+  Upload,
+  Check,
+  Plus,
+  X,
+  ChevronDown,
+  FileText,
+  Minus,
+  GitBranch,
+  LoaderCircle,
+} from 'lucide-react';
+import { Milestone } from './Shell.jsx';
+
 const roles = [
   'Full-Stack Engineer',
   'Backend Engineer',
@@ -17,405 +32,534 @@ const roles = [
   'Embedded Systems / Firmware Engineer',
   'Systems Software Engineer',
   'Technical Product Manager',
-  'Engineering Manager / Tech Lead'
+  'Engineering Manager / Tech Lead',
 ];
 
-export default function OnboardingForm({ onSessionReady }) {
-  const [file, setFile] = useState(null);
-  const [repoUrls, setRepoUrls] = useState(['https://github.com/']);
-  const [targetRole, setTargetRole] = useState('');
-  const [questionCount, setQuestionCount] = useState(6);
-  const [parsedResumeText, setParsedResumeText] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [isBuildingSession, setIsBuildingSession] = useState(false);
-  const [error, setError] = useState('');
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const dropdownRef = useRef(null);
-  const loadingRef = useRef(null);
-
-  useEffect(() => {
-    function handleClickOutside(event) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setIsDropdownOpen(false);
-      }
-    }
-    if (isDropdownOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isDropdownOpen]);
-
-  useEffect(() => {
-    if (isBuildingSession && loadingRef.current) {
-      loadingRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  }, [isBuildingSession]);
-
-  async function handleSubmit(event) {
-    event.preventDefault();
-    if (!file) {
-      setError('Choose a PDF or DOCX resume to begin.');
+function RoleField({ value, change, error }) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const shown = roles.filter((role) => role.toLowerCase().includes(value.trim().toLowerCase()));
+  function select(role) {
+    change(role);
+    setOpen(false);
+    setActive(-1);
+  }
+  function keyDown(e) {
+    if (e.key === 'Escape') {
+      setOpen(false);
+      setActive(-1);
       return;
     }
-    if (!targetRole.trim()) {
-      setError('Select or type a target role to begin.');
-      return;
+    if (e.key === 'Enter' && open && shown.length) {
+      e.preventDefault();
+      select(shown[active] ?? value.trim());
     }
-
-    const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
-    if (!['.pdf', '.docx'].includes(extension)) {
-      setError('Resume must be a PDF or DOCX file.');
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      setError('Resume files must be smaller than 10 MB.');
-      return;
-    }
-
-    const parsedQuestionCount = Number(questionCount);
-    if (!Number.isInteger(parsedQuestionCount) || parsedQuestionCount < 3 || parsedQuestionCount > 10) {
-      setError('Interview length must be a whole number between 3 and 10.');
-      return;
-    }
-
-    const filteredRepoUrls = repoUrls
-      .map(url => url.trim())
-      .filter((url) => url && url !== 'https://github.com/');
-
-    setError('');
-    setIsLoading(true);
-    try {
-      if (!parsedResumeText) {
-        const { resumeText } = await uploadResume(file);
-        setParsedResumeText(resumeText);
-        return;
-      }
-
-      setIsBuildingSession(true);
-      const session = await createSession({ resumeText: parsedResumeText, repoUrls: filteredRepoUrls, targetRole, questionCount: parsedQuestionCount });
-      onSessionReady({ ...session, repoUrls: filteredRepoUrls, targetRole, questionCount: parsedQuestionCount });
-    } catch (requestError) {
-      setError(requestError.message);
-      setIsBuildingSession(false);
-    } finally {
-      setIsLoading(false);
+    if (['ArrowDown', 'ArrowUp'].includes(e.key) && shown.length) {
+      e.preventDefault();
+      setOpen(true);
+      const i =
+        e.key === 'ArrowDown'
+          ? (active + 1) % shown.length
+          : active <= 0
+            ? shown.length - 1
+            : active - 1;
+      setActive(i);
+      requestAnimationFrame(() =>
+        document.getElementById('role-' + i)?.scrollIntoView({ block: 'nearest' })
+      );
     }
   }
-
-  function handleFileChange(event) {
-    setFile(event.target.files?.[0] || null);
-    setParsedResumeText('');
-    setError('');
-  }
-
-  function chooseDifferentFile() {
-    setFile(null);
-    setParsedResumeText('');
-    setError('');
-  }
-
-  function addRepoUrl() {
-    if (repoUrls.length < 5) {
-      setRepoUrls([...repoUrls, 'https://github.com/']);
-    }
-  }
-
-  function removeRepoUrl(index) {
-    const newRepoUrls = [...repoUrls];
-    newRepoUrls.splice(index, 1);
-    if (newRepoUrls.length === 0) newRepoUrls.push('https://github.com/');
-    setRepoUrls(newRepoUrls);
-  }
-
-  function updateRepoUrl(index, value) {
-    const newRepoUrls = [...repoUrls];
-    newRepoUrls[index] = value;
-    setRepoUrls(newRepoUrls);
-  }
-
-  const filteredRoles = roles.filter(role =>
-    role.toLowerCase().includes((targetRole || '').toLowerCase().trim())
-  );
-  const hasExactMatch = roles.some(role =>
-    role.toLowerCase() === (targetRole || '').toLowerCase().trim()
-  );
-
-  if (isBuildingSession) {
-    return (
-      <section ref={loadingRef} className="mx-auto max-w-3xl py-12 min-h-[480px] flex items-center justify-center">
-        <div className="w-full rounded-3xl border border-cyan-300/20 bg-cyan-300/[0.04] p-8 sm:p-12 text-center shadow-glow">
-          <div className="mx-auto mb-6 h-12 w-12 animate-spin rounded-full border-4 border-cyan-300 border-t-transparent" />
-          <h2 className="text-2xl font-semibold text-white">Building your personalized interview session</h2>
-          <p className="mt-4 max-w-lg mx-auto text-sm leading-7 text-slate-400">
-            We're analyzing your resume claims against your GitHub repositories to craft deep-dive technical questions for <span className="font-medium text-cyan-200">{targetRole || 'your target role'}</span>. This typically takes 10–20 seconds.
-          </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-6 text-xs uppercase tracking-[0.14em] text-slate-500">
-            <span className="flex items-center gap-2">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Parsing Resume & Skills
-            </span>
-            <span className="flex items-center gap-2">
-              <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 animate-pulse" style={{ animationDelay: '0.5s' }} />
-              Fetching GitHub Source Code
-            </span>
-            <span className="flex items-center gap-2">
-              <span className="h-1.5 w-1.5 rounded-full bg-indigo-400 animate-pulse" style={{ animationDelay: '1s' }} />
-              Generating Tailored Questions
-            </span>
-          </div>
-        </div>
-      </section>
-    );
-  }
-
   return (
-    <section className="grid gap-8 py-10 lg:grid-cols-[1fr_1.15fr] lg:items-center lg:py-20">
-      <div className="max-w-xl">
-        <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1.5 text-xs font-medium uppercase tracking-[0.18em] text-cyan-200">
-          Repovet interview practice
-        </p>
-        <h1 className="text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl lg:text-[42px]">
-          Practice interviews built around your actual work.
-        </h1>
-        <p className="mt-6 max-w-lg text-base leading-8 text-slate-400">
-          We analyze your resume claims and GitHub project source code together to build a realistic practice interview tailored to your target role.
-        </p>
-        <div className="mt-9 grid max-w-md grid-cols-1 gap-3 text-xs text-slate-400 sm:grid-cols-3 sm:text-[11px]">
-          <div className="rounded-xl border border-white/5 bg-gradient-to-br from-white/[0.02] to-transparent p-3 transition hover:border-cyan-500/20">
-            <span className="mb-1 block text-lg font-bold text-cyan-300">01</span>
-            <span className="font-medium text-slate-400">Resume & Skills</span>
-          </div>
-          <div className="rounded-xl border border-white/5 bg-gradient-to-br from-white/[0.02] to-transparent p-3 transition hover:border-cyan-500/20">
-            <span className="mb-1 block text-lg font-bold text-cyan-300">02</span>
-            <span className="font-medium text-slate-400">Project Code</span>
-          </div>
-          <div className="rounded-xl border border-white/5 bg-gradient-to-br from-white/[0.02] to-transparent p-3 transition hover:border-cyan-500/20">
-            <span className="mb-1 block text-lg font-bold text-cyan-300">03</span>
-            <span className="font-medium text-slate-400">Feedback Report</span>
-          </div>
-        </div>
-      </div>
-
-      <form onSubmit={handleSubmit} className="rounded-3xl border border-white/10 bg-white/[0.045] p-5 shadow-glow sm:p-8">
-        <div className="mb-8">
-          <p className="text-sm font-medium text-cyan-200">Session Setup</p>
-          <h2 className="mt-2 text-2xl font-semibold text-white">Start a practice session</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-400">Your resume is parsed in memory to generate custom questions for your session.</p>
-        </div>
-
-        <div className="space-y-5">
-          <label className="block text-sm text-slate-300">
-            Resume
-            <span className={`mt-2 flex cursor-pointer items-center justify-between rounded-xl border border-dashed px-4 py-4 transition-all ${
-              file 
-                ? 'border-emerald-500/40 bg-emerald-500/[0.03] hover:border-emerald-400/60' 
-                : 'border-slate-600 bg-slate-950/40 hover:border-cyan-300/60'
-            }`}>
-              <span className="flex items-center gap-3 min-w-0">
-                {file ? (
-                  <span className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500/10 text-emerald-400 shrink-0">
-                    <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                    </svg>
-                  </span>
-                ) : (
-                  <span className="grid h-8 w-8 place-items-center rounded-lg bg-slate-800 text-slate-400 shrink-0">
-                    <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z" />
-                    </svg>
-                  </span>
-                )}
-                <span className="min-w-0">
-                  <span className="block truncate font-medium text-slate-200">{file ? file.name : 'Upload PDF or DOCX'}</span>
-                  <span className="mt-0.5 block text-2xs text-slate-500">Maximum file size: 10 MB</span>
-                </span>
-              </span>
-              <span className={`ml-4 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                file 
-                  ? 'bg-emerald-500/10 text-emerald-300' 
-                  : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-              }`}>
-                {file ? 'Change' : 'Browse'}
-              </span>
-              <input className="sr-only" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={handleFileChange} />
-            </span>
-          </label>
-
-          {parsedResumeText && (
-            <div className="rounded-xl border border-emerald-300/20 bg-emerald-300/[0.05] p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-medium text-emerald-200">Resume text extracted successfully</p>
-                  <p className="mt-1 text-xs text-slate-500">Review the extracted content before starting the interview.</p>
-                </div>
-                <button type="button" onClick={chooseDifferentFile} className="text-xs text-slate-400 underline decoration-slate-700 underline-offset-4 hover:text-white">Choose a different file</button>
-              </div>
-              <pre className="mt-4 max-h-56 overflow-auto whitespace-pre-wrap rounded-lg border border-white/10 bg-slate-950/40 p-3 text-xs leading-5 text-slate-400">{parsedResumeText.slice(0, 5000)}{parsedResumeText.length > 5000 ? '\n\n…Preview truncated' : ''}</pre>
-            </div>
-          )}
-
-          <div className="block text-sm text-slate-300">
-            <span className="mb-2 block">GitHub repositories <span className="text-slate-600">(optional)</span></span>
-            <div className="space-y-3">
-              {repoUrls.map((url, index) => (
-                <div key={index} className="flex items-center gap-2">
-                  <div className="relative flex-1">
-                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500">
-                      <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24">
-                        <path d="M12 2C6.477 2 2 6.477 2 12c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02.79-.22 1.65-.33 2.5-.33.85 0 1.71.11 2.5.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0012 2z" />
-                      </svg>
-                    </span>
-                    <input
-                      value={url}
-                      onChange={(event) => updateRepoUrl(index, event.target.value)}
-                      type="url"
-                      placeholder="https://github.com/you/project"
-                      className="input-field flex-1 pl-10"
-                    />
-                  </div>
-                  {repoUrls.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => removeRepoUrl(index)}
-                      className="shrink-0 rounded-lg p-2.5 text-slate-500 transition hover:bg-white/5 hover:text-white"
-                      title="Remove repository"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                      </svg>
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-            {repoUrls.length < 5 && (
-              <button
-                type="button"
-                onClick={addRepoUrl}
-                className="mt-3 text-xs font-medium text-cyan-400 transition hover:text-cyan-300 flex items-center gap-1"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="12" y1="5" x2="12" y2="19"></line>
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
-                Add another repository
-              </button>
-            )}
-          </div>
-
-          <label className="block text-sm text-slate-300">
-            Target role
-            <div ref={dropdownRef} className="relative mt-2">
-              <div className="relative">
-                <input
-                  type="text"
-                  value={targetRole}
-                  onChange={(e) => {
-                    setTargetRole(e.target.value);
-                    setIsDropdownOpen(true);
-                  }}
-                  onFocus={() => setIsDropdownOpen(true)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      setIsDropdownOpen(false);
-                    } else if (e.key === 'Escape') {
-                      setIsDropdownOpen(false);
-                    }
-                  }}
-                  placeholder="Type or select a role (e.g. Frontend Engineer, Student...)"
-                  aria-expanded={isDropdownOpen}
-                  className="w-full rounded-xl border border-white/10 bg-slate-950/40 px-4 py-3 text-sm text-slate-200 pr-10 transition hover:border-cyan-300/60 focus:border-cyan-300 focus:outline-none"
-                />
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-cyan-300 p-1"
-                  aria-label="Toggle role options"
-                >
-                  <svg
-                    className={`h-4 w-4 transition-transform duration-200 ${isDropdownOpen ? 'rotate-180 text-cyan-300' : ''}`}
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-              </div>
-
-              {isDropdownOpen && (
-                <ul role="listbox" aria-label="Target role" className="absolute z-20 mt-2 max-h-60 w-full overflow-auto no-scrollbar rounded-xl border border-white/10 bg-slate-900 p-1.5 shadow-2xl shadow-slate-950/80 backdrop-blur-md animate-in fade-in slide-in-from-top-2 duration-150">
-                  {filteredRoles.length > 0 ? (
-                    filteredRoles.map((role) => (
-                      <li key={role}>
-                        <button
-                          type="button"
-                          role="option"
-                          aria-selected={targetRole === role}
-                          onClick={() => {
-                            setTargetRole(role);
-                            setIsDropdownOpen(false);
-                          }}
-                          className={`flex w-full items-center rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${
-                            targetRole === role
-                              ? 'bg-cyan-300 text-slate-950 font-semibold'
-                              : 'text-slate-300 hover:bg-white/5 hover:text-white'
-                          }`}
-                        >
-                          {role}
-                        </button>
-                      </li>
-                    ))
-                  ) : (
-                    <li>
-                      <button
-                        type="button"
-                        onClick={() => setIsDropdownOpen(false)}
-                        className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-sm text-cyan-300 bg-cyan-300/10 font-medium"
-                      >
-                        ✦ Use custom role: "{targetRole}"
-                      </button>
-                    </li>
-                  )}
-                  {!hasExactMatch && targetRole.trim() && filteredRoles.length > 0 && (
-                    <li className="border-t border-white/5 mt-1 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setIsDropdownOpen(false)}
-                        className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-xs text-cyan-300 hover:bg-cyan-300/10 font-medium"
-                      >
-                        ✦ Use custom role: "{targetRole.trim()}"
-                      </button>
-                    </li>
-                  )}
-                </ul>
-              )}
-            </div>
-          </label>
-
-          <label className="block text-sm text-slate-300">
-            Interview length
-            <span className="mt-2 flex items-center gap-3">
-              <input value={questionCount} onChange={(event) => setQuestionCount(event.target.value)} type="number" min="3" max="10" step="1" className="input-field w-24" />
-              <span className="shrink-0 text-xs text-slate-500">questions · choose 3–10</span>
-            </span>
-          </label>
-        </div>
-
-        {error && <p className="mt-5 rounded-lg bg-rose-400/10 px-3 py-2 text-sm text-rose-200">{error}</p>}
-
-        <button disabled={isLoading} type="submit" className="mt-7 flex w-full items-center justify-center rounded-xl bg-cyan-300 px-4 py-3.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200 disabled:cursor-wait disabled:opacity-60">
-          {isLoading ? (parsedResumeText ? 'Analyzing repos and generating tailored questions...' : 'Reading and validating resume...') : parsedResumeText ? 'Confirm resume and build interview' : 'Scan resume'}
+    <div className="min-w-0">
+      <label className="label" htmlFor="role">
+        Target role
+      </label>
+      <div className="relative">
+        <input
+          id="role"
+          required
+          role="combobox"
+          className="field pr-10"
+          value={value}
+          placeholder="e.g. Backend Engineer"
+          autoComplete="off"
+          maxLength={100}
+          aria-controls="roles"
+          aria-autocomplete="list"
+          aria-expanded={open && shown.length > 0}
+          aria-activedescendant={open && active >= 0 ? 'role-' + active : undefined}
+          aria-invalid={!!error}
+          aria-describedby="role-info"
+          onKeyDown={keyDown}
+          onChange={(e) => {
+            change(e.target.value);
+            setOpen(true);
+            setActive(-1);
+          }}
+          onFocus={() => setOpen(true)}
+          onClick={() => setOpen(true)}
+          onBlur={() => {
+            setOpen(false);
+            setActive(-1);
+          }}
+        />
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Toggle role suggestions"
+          className="absolute inset-y-0 right-0 w-11 grid place-items-center"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            document.getElementById('role').focus();
+            setOpen(!open);
+          }}
+        >
+          <ChevronDown size={18} />
         </button>
-      </form>
-    </section>
+        <ul
+          role="listbox"
+          id="roles"
+          aria-label="Suggested roles"
+          hidden={!open || !shown.length}
+          className="absolute z-10 top-full mt-1 max-h-56 overflow-y-auto w-full rounded-md bg-field border border-edge p-1"
+        >
+          {shown.map((role, i) => (
+            <li
+              role="option"
+              id={'role-' + i}
+              aria-selected={active === i}
+              key={role}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => select(role)}
+              onMouseMove={() => setActive(i)}
+              className={
+                'px-3 py-3 text-sm cursor-pointer rounded-sm ' +
+                (active === i ? 'bg-acid text-ink' : 'hover:bg-line')
+              }
+            >
+              {role}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div id="role-info" className={error ? 'error' : 'hint mt-2'}>
+        {error || 'Choose a role or type your own.'}
+      </div>
+    </div>
   );
 }
 
+function fileIssue(file) {
+  if (!file) return 'Choose your resume first.';
+  if (!/\.(pdf|docx)$/i.test(file.name)) return 'Use a PDF or DOCX file.';
+  if (!file.size) return 'This file is empty. Choose a different resume.';
+  if (file.size > 10 * 1024 * 1024) return 'Choose a resume up to 10 MB.';
+  return '';
+}
+function repoIssue(value) {
+  if (!value.trim()) return '';
+  try {
+    const url = new URL(value.trim());
+    if (
+      ['https:', 'http:'].includes(url.protocol) &&
+      url.hostname === 'github.com' &&
+      !url.username &&
+      !url.password &&
+      /^\/[\w.-]+\/[\w.-]+\/?$/.test(url.pathname)
+    )
+      return '';
+  } catch {
+    /* Show the same example for malformed links. */
+  }
+  return 'Paste a full link like https://github.com/owner/project.';
+}
+
+export default function OnboardingForm({ onSessionReady }) {
+  const [file, setFile] = useState(null);
+  const [repoUrls, setRepoUrls] = useState(['']);
+  const [targetRole, setRole] = useState('');
+  const [questionCount, setCount] = useState(6);
+  const [parsed, setParsed] = useState('');
+  const [errors, setErrors] = useState({});
+  const [status, setStatus] = useState('edit');
+  const [drag, setDrag] = useState(false);
+  const section = useRef(null);
+  const upload = useRef(null);
+  const last = useRef(status);
+  const review = status === 'review';
+  const reading = status === 'reading';
+  const repos = repoUrls.map((r) => r.trim()).filter(Boolean);
+  useEffect(() => {
+    if (status !== 'reading' && last.current !== status) {
+      section.current.scrollIntoView({ block: 'start' });
+      section.current.focus({ preventScroll: true });
+    }
+    last.current = status;
+  }, [status]);
+  function choose(next) {
+    if (!next || reading) return;
+    setFile(next);
+    setParsed('');
+    setErrors((prev) => ({ ...prev, resume: fileIssue(next), request: '' }));
+  }
+  function updateRepos(next, focus) {
+    setRepoUrls(next);
+    setErrors((prev) => ({ resume: prev.resume, role: prev.role, length: prev.length }));
+    if (focus != null)
+      requestAnimationFrame(() => document.getElementById('repo-' + focus)?.focus());
+  }
+  async function submit(e) {
+    e.preventDefault();
+    if (reading || status === 'building') return;
+    const issues = {};
+    const count = Number(questionCount);
+    if (fileIssue(file)) issues.resume = fileIssue(file);
+    if (!targetRole.trim()) issues.role = 'Enter the role you want to practice for.';
+    if (!Number.isInteger(count) || count < 3 || count > 10)
+      issues.length = 'Choose 3 to 10 whole questions.';
+    repoUrls.forEach((url, i) => {
+      if (repoIssue(url)) issues['repo-' + i] = repoIssue(url);
+    });
+    setErrors(issues);
+    if (Object.keys(issues).length) {
+      const id = Object.keys(issues)[0];
+      document.getElementById(id)?.focus();
+      return;
+    }
+    if (!review) {
+      try {
+        if (!parsed) {
+          setStatus('reading');
+          const { resumeText } = await uploadResume(file);
+          if (!resumeText?.trim())
+            throw new Error('No text found. Choose a resume with selectable text.');
+          setParsed(resumeText);
+        }
+        setStatus('review');
+      } catch (error) {
+        setErrors({ resume: error.message });
+        setStatus('edit');
+        requestAnimationFrame(() => upload.current?.focus());
+      }
+      return;
+    }
+    setStatus('building');
+    try {
+      const session = await createSession({
+        resumeText: parsed,
+        repoUrls: repos,
+        targetRole: targetRole.trim(),
+        questionCount: count,
+      });
+      onSessionReady({
+        ...session,
+        repoUrls: repos,
+        targetRole: targetRole.trim(),
+        questionCount: count,
+      });
+    } catch (error) {
+      setErrors({ request: error.message });
+      setStatus('review');
+    }
+  }
+  return (
+    <section
+      ref={section}
+      id="setup"
+      tabIndex={-1}
+      aria-labelledby="setup-title"
+      className="workspace scroll-mt-0"
+    >
+      {status === 'building' ? (
+        <Milestone
+          id="setup-title"
+          title="Preparing your interview"
+          detail={
+            'Creating ' +
+            questionCount +
+            ' questions for ' +
+            targetRole +
+            ' from your resume' +
+            (repos.length ? ' and linked projects.' : '.')
+          }
+        />
+      ) : (
+        <form noValidate onSubmit={submit}>
+          <div className="split mb-7">
+            <h2 className="title" id="setup-title">
+              {review ? 'Check your resume' : 'Set up your interview'}
+            </h2>
+            <span className="measure text-secondary">{review ? '02' : '01'} / 02</span>
+          </div>
+          {review ? (
+            <div className="arrival rule pt-6">
+              <p className="mb-2 font-medium">
+                {targetRole} · {questionCount} questions
+              </p>
+              <p className="hint">{repos.length ? repos.join(' · ') : 'Resume only'}</p>
+              <div className="split mt-6">
+                <span className="flex items-center gap-2 min-w-0">
+                  <FileText size={18} className="text-acid" />
+                  <span className="truncate">{file.name}</span>
+                </span>
+                <button
+                  type="button"
+                  className="quiet"
+                  onClick={() => {
+                    setStatus('edit');
+                    setFile(null);
+                    setParsed('');
+                    setErrors({});
+                    requestAnimationFrame(() => upload.current?.focus());
+                  }}
+                >
+                  Change file
+                </button>
+              </div>
+              <pre
+                className="my-3 p-4 max-h-64 overflow-auto whitespace-pre-wrap break-words bg-field rounded-md font-sans leading-relaxed text-sm"
+                tabIndex={0}
+                aria-label="Extracted resume"
+              >
+                {parsed.slice(0, 5000)}
+              </pre>
+              <p className="hint">
+                {parsed.length > 5000 ? 'Preview shows the first 5,000 characters. ' : ''}Starting
+                the interview saves the full resume text with your session. You can delete the
+                session from your report.
+              </p>
+              {errors.request && (
+                <p role="alert" className="error">
+                  {errors.request} Check your details or try again.
+                </p>
+              )}
+            </div>
+          ) : (
+            <fieldset disabled={reading} className="min-w-0">
+              <div className="rule pt-6">
+                <label className="label" htmlFor="resume">
+                  Resume
+                </label>
+                <p className="hint mb-3" id="upload-hint">
+                  Choose a PDF or DOCX up to 10 MB. We’ll upload it to extract the text when you
+                  select Review resume.
+                </p>
+                <label
+                  className={
+                    'flex items-center justify-between gap-3 rounded-md border border-dashed p-5 cursor-pointer hover:border-acid focus-within:outline focus-within:outline-2 focus-within:outline-acid ' +
+                    (drag
+                      ? 'bg-field border-acid'
+                      : errors.resume
+                        ? 'border-danger'
+                        : 'border-edge')
+                  }
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDrag(true);
+                  }}
+                  onDragLeave={() => setDrag(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDrag(false);
+                    choose(e.dataTransfer.files[0]);
+                  }}
+                >
+                  <input
+                    type="file"
+                    id="resume"
+                    aria-required="true"
+                    ref={upload}
+                    className="sr-only"
+                    accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    onChange={(e) => {
+                      choose(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                    aria-invalid={!!errors.resume}
+                    aria-describedby={'upload-hint' + (errors.resume ? ' file-error' : '')}
+                  />
+                  <span className="min-w-0 flex gap-3 items-center">
+                    {file && !errors.resume ? (
+                      <Check className="text-acid" size={21} />
+                    ) : (
+                      <Upload size={20} />
+                    )}
+                    <span className="truncate">
+                      {file ? (
+                        file.name
+                      ) : (
+                        <>
+                          <span className="hidden sm:inline">Drop your resume here</span>
+                          <span className="sm:hidden">PDF or DOCX</span>
+                        </>
+                      )}
+                    </span>
+                  </span>
+                  <span className="text-sm shrink-0 font-medium underline underline-offset-4">
+                    {file ? 'Change' : 'Browse'}
+                  </span>
+                </label>
+                {errors.resume && (
+                  <p role="alert" id="file-error" className="error">
+                    {errors.resume}
+                  </p>
+                )}
+              </div>
+              <div className="grid gap-5 my-7 sm:grid-cols-[minmax(0,1fr)_200px] sm:gap-9">
+                <RoleField
+                  value={targetRole}
+                  change={(role) => {
+                    setRole(role);
+                    setErrors({ ...errors, role: '' });
+                  }}
+                  error={errors.role}
+                />
+                <div>
+                  <label htmlFor="length" className="label">
+                    Questions
+                  </label>
+                  <div className="flex gap-1 items-center">
+                    <button
+                      type="button"
+                      className="icon-button border border-edge"
+                      disabled={Number(questionCount) <= 3}
+                      aria-label="Fewer questions"
+                      onClick={() => {
+                        setCount(Math.max(3, Math.min(10, Math.floor(+questionCount) - 1)));
+                        setErrors({ ...errors, length: '' });
+                      }}
+                    >
+                      <Minus size={17} />
+                    </button>
+                    <input
+                      type="number"
+                      min="3"
+                      max="10"
+                      step="1"
+                      className="field text-center font-mono max-w-24"
+                      id="length"
+                      required
+                      aria-invalid={!!errors.length}
+                      aria-describedby="length-info"
+                      value={questionCount}
+                      onChange={(e) => {
+                        setCount(e.target.value);
+                        setErrors({ ...errors, length: '' });
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="icon-button border border-edge"
+                      disabled={Number(questionCount) >= 10}
+                      aria-label="More questions"
+                      onClick={() => {
+                        setCount(Math.min(10, Math.max(3, Math.ceil(+questionCount) + 1)));
+                        setErrors({ ...errors, length: '' });
+                      }}
+                    >
+                      <Plus size={17} />
+                    </button>
+                  </div>
+                  <p id="length-info" className={errors.length ? 'error' : 'hint mt-2'}>
+                    {errors.length || 'Choose 3 to 10.'}
+                  </p>
+                </div>
+              </div>
+              <div className="rule pt-6">
+                <p className="label">
+                  GitHub repositories <span className="text-secondary font-normal">(optional)</span>
+                </p>
+                <p id="repo-hint" className="hint mb-3">
+                  Add up to five public repositories for questions about your code.
+                </p>
+                {repoUrls.map((url, i) => {
+                  const id = 'repo-' + i;
+                  return (
+                    <div className="mb-2" key={i}>
+                      <div className="flex gap-2 items-center">
+                        <div className="relative flex-1 min-w-0">
+                          <GitBranch size={18} className="absolute left-3 top-4 text-secondary" />
+                          <input
+                            id={id}
+                            type="url"
+                            autoComplete="off"
+                            aria-label={'GitHub repository ' + (i + 1)}
+                            aria-invalid={!!errors[id]}
+                            aria-describedby={'repo-hint' + (errors[id] ? ' ' + id + '-error' : '')}
+                            placeholder="https://github.com/you/repo"
+                            className="field pl-10 font-mono sm:text-sm py-3.5"
+                            value={url}
+                            onBlur={() => setErrors((prev) => ({ ...prev, [id]: repoIssue(url) }))}
+                            onChange={(e) => {
+                              setRepoUrls(repoUrls.map((r, j) => (i === j ? e.target.value : r)));
+                              setErrors({ ...errors, [id]: '' });
+                            }}
+                          />
+                        </div>
+                        {(url || repoUrls.length > 1) && (
+                          <button
+                            className="icon-button"
+                            type="button"
+                            aria-label={'Remove repository ' + (i + 1)}
+                            onClick={() =>
+                              updateRepos(
+                                repoUrls.length === 1 ? [''] : repoUrls.filter((_, j) => j !== i),
+                                Math.max(0, i - 1)
+                              )
+                            }
+                          >
+                            <X size={18} />
+                          </button>
+                        )}
+                      </div>
+                      {errors[id] && (
+                        <p id={id + '-error'} className="error">
+                          {errors[id]}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+                {repoUrls.length < 5 && (
+                  <button
+                    type="button"
+                    className="quiet"
+                    onClick={() => updateRepos([...repoUrls, ''], repoUrls.length)}
+                  >
+                    <Plus size={16} />
+                    Add another repository
+                  </button>
+                )}
+              </div>
+            </fieldset>
+          )}
+          <div className="split rule mt-5 pt-5">
+            {review ? (
+              <button
+                type="button"
+                className="quiet"
+                onClick={() => {
+                  setStatus('edit');
+                  setErrors({});
+                }}
+              >
+                <ArrowLeft size={16} />
+                Edit details
+              </button>
+            ) : (
+              <p role="status" className="hint">
+                {reading
+                  ? 'Extracting text from your resume…'
+                  : 'You’ll check the text before starting.'}
+              </p>
+            )}
+            <button className="action w-full sm:w-auto" type="submit" disabled={reading}>
+              {reading ? 'Reading resume' : review ? 'Start interview' : 'Review resume'}
+              {reading ? <LoaderCircle size={18} className="busy" /> : <ArrowRight size={19} />}
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}

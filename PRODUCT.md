@@ -23,12 +23,14 @@ Repovet builds a practice interview for a target role from the candidate's resum
 1. Choose a readable PDF or DOCX resume up to 10 MB. Enter or select a target role, optionally add up to five public GitHub repository links, and choose 3–10 questions. The default is six.
 2. Upload the resume for extraction. Review the text or replace the file before confirming session creation. The preview shows up to 5,000 characters. The full extracted text goes into the session request.
 3. Read or listen to one question at a time. Write an answer, including code when useful. Submit each answer to advance. An existing session URL can reopen the interview at the saved answer count.
-4. Review the recommendation, strengths, gaps, next steps, individual answers and supporting evidence. Reopen recent reports, start another session or delete session data.
+4. Review the recommendation, strengths, gaps, next steps, individual answers and supporting evidence. Select a score to see the question, response and feedback together. Check off practice steps, print all sections, reopen recent reports, start another session or delete session data.
 5. Contact the team by form or follow the community link.
 
 ## Optional warm-up
 
 Before sharing a resume, a candidate can try four checkout questions about the browser, API, application logic and database. Opening the warm-up from a particular layer selects its question. Candidates can write an answer, compare it with a worked example, revise it and consider a follow-up. Answers stay in memory on the landing page and clear on reload or when leaving that page. Warm-ups never call the interview API, assign scores or create report history.
+
+The sample report at `/report/sample` uses a fictional checkout interview. It never contacts the API or adds to recent reports. Its checklist resets when the candidate leaves. For a completed interview, this browser remembers checked step numbers by session. Deleting the session also removes its local checklist.
 
 ## Capabilities and Constraints
 

@@ -41,6 +41,17 @@
 .home-menu > * {
   position: relative;
 }
+@media (min-width: 640px) and (max-width: 760px) {
+  .home-menu {
+    gap: 16px;
+  }
+  .home-menu > * {
+    font-size: 0.875rem;
+  }
+  .home-menu svg {
+    display: none;
+  }
+}
 .hero-main {
   display: grid;
   flex: 1;

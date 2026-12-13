@@ -26,7 +26,7 @@ The mechanical Enter key is a model of a request moving through an application. 
 
 The opening spans 89% of the viewport up to 1,512 px. At widths of 800 px or less, the headline and primary action sit above the model. The model uses a wider view on small screens so the components stay visible as they separate. The menu collapses below 640 px. If the story cannot fit vertically, all four questions remain available by button.
 
-Keep setup, practice, report and history on a shared reading axis up to 800 px wide. The contact form narrows to 640 px. Use one active submit action per task. Keep a visible label above every field. Let long tokens wrap in prose and only scroll code within the code block.
+Keep setup, practice and history on a shared reading axis up to 800 px wide. The contact form narrows to 640 px. Use one active submit action per task. Keep a visible label above every field. Let long tokens wrap in prose and only scroll code within the code block.
 
 ## Movement
 
@@ -39,6 +39,8 @@ Use short, interruptible feedback for control presses, session creation and repo
 The pinned sequence uses native scrolling. GSAP handles the press, separation and camera travel. Three.js projects each part’s anchor onto the label lines. Render only while the position, pointer or viewport changes. A press takes 120 ms and the camera settles over 630 ms. After the fourth question, reassemble the model and invite the candidate to try their own project.
 
 Setup and recent reports slide up over the key in 510 ms. Contact enters from the side in 450 ms. The return trip reverses the direction. React Router coordinates native view transitions, so scrolling, focus and history all arrive at the destination together. On browsers without view transitions, use a short entrance on the destination. A keyboard skip link should always bypass animation.
+
+On the report, use up to 1140 px for a paired summary and two reading columns. Pair the recommended level and detail count on yellow with a question chart on graphite. The stacked sheets open once as the chart fills. Selecting a question opens its review, with the candidate’s response beside the feedback. Stack these columns at 800 px and below. Show every question and section in print with dark type on white.
 
 Keep changes within a task smaller. Resume review and editing move horizontally in 295 ms. The progress rule extends after extraction. The active interview segment fills on advance, and report tabs reveal the requested text immediately. Let the question, cursor and reading position stay still during typing.
 

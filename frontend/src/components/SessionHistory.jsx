@@ -1,4 +1,5 @@
 import { ArrowUpRight, ArrowUp } from 'lucide-react';
+import { detailCounts, reviewRows } from '../reportData.js';
 import { useLocation } from 'react-router-dom';
 import { PageLink } from '../navigation.jsx';
 
@@ -7,6 +8,45 @@ export function describeSession(item) {
   return Number.isNaN(date.valueOf())
     ? 'Saved report'
     : date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function SampleLink() {
+  return (
+    <PageLink to="/report/sample" className="quiet">
+      View sample report <ArrowUpRight size={17} />
+    </PageLink>
+  );
+}
+
+function Snapshot({ report }) {
+  const counts = detailCounts(report?.answer_quality);
+  const rows = reviewRows({ finalReport: report });
+  return (
+    <span className="flex items-center gap-6">
+      {rows.some((row) => row.score !== null) && (
+        <span
+          aria-hidden="true"
+          className="hidden md:flex items-end justify-end h-6 gap-[3px] w-20"
+        >
+          {rows.map(({ index, score }) => (
+            <i
+              key={index}
+              className="bg-acid flex-1 max-w-2"
+              style={{ height: (score ?? 0) + '%' }}
+            />
+          ))}
+        </span>
+      )}
+      {counts && (
+        <span className="hint">
+          <span className="measure">
+            {counts.detailed}/{counts.total}
+          </span>{' '}
+          detailed answers
+        </span>
+      )}
+    </span>
+  );
 }
 
 export default function SessionHistory({ items, onOpen, onStart }) {
@@ -37,9 +77,12 @@ export default function SessionHistory({ items, onOpen, onStart }) {
               Finish an interview to see your feedback here. This browser keeps your six most recent
               reports.
             </p>
-            <button className={focused ? 'action mt-6' : 'quiet mt-2'} onClick={onStart}>
-              Set up an interview <ArrowUpRight size={17} />
-            </button>
+            <div className="flex items-center flex-wrap gap-x-5 gap-y-1 mt-5">
+              <button className={focused ? 'action' : 'quiet'} onClick={onStart}>
+                Set up an interview <ArrowUpRight size={17} />
+              </button>
+              <SampleLink />
+            </div>
           </div>
         </div>
       ) : (
@@ -49,7 +92,6 @@ export default function SessionHistory({ items, onOpen, onStart }) {
           </p>
           <ul className="history-list">
             {items.map((item, i) => {
-              const quality = item.report?.answer_quality;
               return (
                 <li key={item.sessionId} style={{ '--row': i }} className="rule">
                   <button
@@ -59,21 +101,14 @@ export default function SessionHistory({ items, onOpen, onStart }) {
                   >
                     <span className="measure text-secondary">{describeSession(item)}</span>
                     <span className="min-w-0 row-start-2 sm:row-start-auto">
-                      <span className="block text-lg font-semibold group-hover:text-acid">
+                      <span className="block [overflow-wrap:anywhere] text-lg font-semibold group-hover:text-acid">
                         {item.targetRole || 'Interview'}
                       </span>
-                      <span className="hint">
+                      <span className="hint [overflow-wrap:anywhere]">
                         {item.report?.recommended_level || 'View feedback'}
                       </span>
                     </span>
-                    {quality?.answered_count > 0 && (
-                      <span className="hint flex flex-wrap gap-1">
-                        <span className="measure">
-                          {quality.substantive_count ?? 0}/{quality.answered_count}
-                        </span>{' '}
-                        detailed answers
-                      </span>
-                    )}
+                    <Snapshot report={item.report} />
                     <ArrowUpRight
                       className="row-start-1 row-span-3 col-start-2 sm:row-span-1 sm:col-start-4 self-center group-hover:text-acid"
                       size={21}
@@ -83,9 +118,12 @@ export default function SessionHistory({ items, onOpen, onStart }) {
               );
             })}
           </ul>
-          <button className="quiet mt-5" onClick={onStart}>
-            New interview <ArrowUpRight size={17} />
-          </button>
+          <div className="flex flex-wrap gap-x-6 mt-5">
+            <button className="quiet" onClick={onStart}>
+              New interview <ArrowUpRight size={17} />
+            </button>
+            <SampleLink />
+          </div>
         </>
       )}
     </section>

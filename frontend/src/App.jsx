@@ -41,7 +41,9 @@ function AppContent() {
       : interview
         ? 'Interview'
         : pathname.startsWith('/report/')
-          ? 'Interview report'
+          ? pathname === '/report/sample'
+            ? 'Sample interview report'
+            : 'Interview report'
           : pathname === '/contact'
             ? 'Contact'
             : 'Page unavailable';

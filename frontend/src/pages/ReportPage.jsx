@@ -3,18 +3,22 @@ import { useParams } from 'react-router-dom';
 import { PageLink as Link, usePageNavigate } from '../navigation.jsx';
 import { deleteSession, getSession } from '../services/api.js';
 import { Loading, Failure, Confirm } from '../components/Shell.jsx';
+import { sampleReport } from '../sampleReport.js';
+import { planKey } from '../reportData.js';
 import ReportView from '../components/ReportView.jsx';
 
 export default function ReportPage({ onDeleteFromHistory, history }) {
   const { sessionId } = useParams();
   const navigate = usePageNavigate();
-  const [session, setSession] = useState(null);
+  const sample = sessionId === 'sample';
+  const [session, setSession] = useState(sample ? sampleReport : null);
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   useEffect(() => {
+    if (sample) return;
     let active = true;
     setError('');
     getSession(sessionId)
@@ -27,12 +31,17 @@ export default function ReportPage({ onDeleteFromHistory, history }) {
     return () => {
       active = false;
     };
-  }, [sessionId, attempt]);
+  }, [sessionId, attempt, sample]);
   async function remove() {
     setDeleting(true);
     setDeleteError('');
     try {
       await deleteSession(sessionId);
+      try {
+        localStorage.removeItem(planKey(sessionId));
+      } catch {
+        // Storage may be blocked. The server has already confirmed deletion.
+      }
       onDeleteFromHistory(sessionId);
       navigate('/#reports', { replace: true });
     } catch (e) {
@@ -63,6 +72,7 @@ export default function ReportPage({ onDeleteFromHistory, history }) {
   return (
     <>
       <ReportView
+        sample={sample}
         session={session}
         history={history}
         onRestart={() => navigate('/#setup')}
@@ -83,7 +93,7 @@ export default function ReportPage({ onDeleteFromHistory, history }) {
           error={deleteError}
         >
           Your resume text, interview answers and report for this session will be permanently
-          deleted. You can’t undo this.
+          deleted. This also clears your practice checklist in this browser. You can’t undo this.
         </Confirm>
       )}
     </>

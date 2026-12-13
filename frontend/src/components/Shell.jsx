@@ -85,6 +85,7 @@ export function Header({ explore, history, reset }) {
               onClick={() => setOpen(false)}
             >
               <button onClick={explore}>How it works</button>
+              <Link to="/report/sample">Sample report</Link>
               <button onClick={history}>
                 <History size={17} />
                 Recent reports

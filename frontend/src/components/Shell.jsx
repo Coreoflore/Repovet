@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, ArrowLeft, History, Menu, X, LoaderCircle } from 'lucide-react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+import { PageLink as Link, usePageNavigate } from '../navigation.jsx';
 
 export const community = 'https://discord.gg/RdYcnzF6RS';
 
@@ -9,7 +10,7 @@ export function Brand({ onClick }) {
     <Link
       to="/"
       onClick={onClick}
-      className="flex min-h-11 items-center gap-2 text-[1.625rem] font-bold tracking-[-.04em]"
+      className="wordmark flex min-h-11 items-center gap-2 text-[1.625rem] font-bold tracking-[-.04em]"
       aria-label="Repovet home"
     >
       <svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true" fill="currentColor">
@@ -60,7 +61,6 @@ export function Header({ explore, history, reset }) {
               ? (e) => {
                   e.preventDefault();
                   reset();
-                  window.scrollTo(0, 0);
                 }
               : inSession
                 ? exit
@@ -71,7 +71,7 @@ export function Header({ explore, history, reset }) {
           <nav ref={nav} aria-label="Main">
             <button
               ref={toggle}
-              className="w-11 h-11 sm:hidden grid place-items-center"
+              className="menu-toggle w-11 h-11 sm:hidden grid place-items-center"
               aria-expanded={open}
               aria-controls="home-menu"
               aria-label={open ? 'Close menu' : 'Open menu'}
@@ -150,7 +150,7 @@ export function Loading({ children }) {
 }
 
 export function Failure({ title, message, retry, children }) {
-  const navigate = useNavigate();
+  const navigate = usePageNavigate();
   return (
     <section className="workspace">
       <h1 className="title">{title}</h1>

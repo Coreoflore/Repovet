@@ -1,0 +1,460 @@
+/* Each destination moves in along its own axis. The outgoing surface
+   stays behind it so navigating past the pinned key never flashes white. */
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --travel: 510ms;
+    --slide-x: 0%;
+    --slide-y: 101%;
+    --recede: translateY(-12%);
+    --seam: 0 -1px var(--edge), 0 -9px var(--field), 0 -10px var(--line), 0 -16px var(--ink);
+    --glide: cubic-bezier(0.62, 0.02, 0.13, 1);
+  }
+  :root[data-scene='contact'] {
+    --slide-x: 101%;
+    --slide-y: 0%;
+    --travel: 450ms;
+    --recede: translateX(-10%);
+    --seam: -2px 0 var(--acid), -9px 0 var(--ink);
+  }
+  :root[data-scene='home'] {
+    --slide-y: -101%;
+    --recede: translateY(12%);
+    --seam: 0 1px var(--ink), 0 9px var(--acid), 0 10px var(--ink);
+  }
+  :root[data-scene='home'][data-from='contact'] {
+    --slide-x: -101%;
+    --slide-y: 0%;
+    --recede: translateX(10%);
+    --travel: 450ms;
+    --seam: 2px 0 var(--ink), 9px 0 var(--acid);
+  }
+  :root[data-scene='setup'][data-from='reports'] {
+    --slide-y: -101%;
+    --recede: translateY(12%);
+    --seam: 0 1px var(--acid), 0 8px var(--field);
+  }
+  :root[data-scene='session'] {
+    --travel: 280ms;
+    --slide-y: 4%;
+    --recede: translateY(-2%);
+    --seam: none;
+  }
+  :root[data-step-motion] {
+    --travel: 295ms;
+    --slide-x: 6%;
+    --slide-y: 0%;
+    --seam: none;
+    --recede: translateX(-5%);
+  }
+  :root[data-step-motion='back'] {
+    --slide-x: -6%;
+    --recede: translateX(5%);
+  }
+  ::view-transition-group(root) {
+    animation: none;
+  }
+  ::view-transition-image-pair(root) {
+    isolation: isolate;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation: var(--travel) var(--glide) both;
+  }
+  ::view-transition-old(root) {
+    animation-name: recede;
+  }
+  ::view-transition-new(root) {
+    animation-name: slide-page;
+    box-shadow: var(--seam);
+  }
+  :root[data-step-motion]::view-transition-new(root),
+  :root[data-scene='session']::view-transition-new(root) {
+    animation-name: slide-page, fade-page;
+  }
+  :root[data-scene='reports'] .report-stack g {
+    animation: stack-sheet 470ms var(--ease) calc(220ms + (2 - var(--depth)) * 65ms) backwards;
+  }
+  :root[data-scene='reports'] .history-list li {
+    animation: seat-row 315ms var(--ease) calc(230ms + var(--row) * 38ms) backwards;
+  }
+  :root[data-scene='setup'] #setup fieldset > div,
+  .contact-page form > div {
+    animation: seat-row 330ms var(--ease) 145ms backwards;
+  }
+  :root[data-scene='setup'] #setup fieldset > div:nth-child(2),
+  .contact-page form > div:nth-child(2) {
+    animation-delay: 200ms;
+  }
+  :root[data-scene='setup'] #setup fieldset > div:nth-child(3),
+  .contact-page form > div:nth-child(3) {
+    animation-delay: 255ms;
+  }
+  .setup-heading .measure {
+    animation: seat-row 230ms var(--ease);
+  }
+  #setup form[data-step='review'] .setup-heading .title,
+  .contact-page .title {
+    animation: slice-in 0.4s var(--ease) backwards;
+  }
+  .contact-page .title {
+    animation-delay: 80ms;
+  }
+  .contact-page form > button,
+  :root[data-scene='setup'] #setup form > .split:last-child {
+    animation: seat-row 270ms var(--ease) 295ms backwards;
+  }
+  .leader-lines polyline {
+    stroke-dasharray: 1;
+    animation: trace-line 0.62s var(--ease) backwards;
+  }
+  .leader-lines g:nth-child(even) polyline {
+    animation-delay: 80ms;
+  }
+  .leader-lines g.chosen polyline {
+    animation: trace-focus 0.34s var(--ease);
+  }
+  .rail-track i {
+    transition:
+      width 0.28s var(--ease),
+      background-color 0.23s;
+  }
+  @keyframes trace-line {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  @keyframes trace-focus {
+    from {
+      stroke-dashoffset: -1;
+    }
+  }
+  .repository-row + .repository-row,
+  #roles:not([hidden]) {
+    animation: seat-row 0.2s var(--ease);
+  }
+  .file-check {
+    animation: checkmark 0.3s ease-out;
+  }
+  .file-check path {
+    stroke-dasharray: 26;
+    animation: draw-check 0.35s ease-out;
+  }
+  .dialog[open]::backdrop {
+    animation: fade-page 0.18s ease;
+  }
+  .practice-trigger:hover svg {
+    transform: rotate(-12deg) scale(1.1);
+  }
+  .history-list button:hover > svg {
+    transform: translate(3px, -3px);
+  }
+  .history-list button:focus-visible > svg {
+    color: var(--acid);
+  }
+  .wordmark:hover svg {
+    transform: translateY(-2px);
+  }
+  .home-menu a:hover svg {
+    transform: translate(2px, -2px);
+  }
+  .quiet:hover svg.lucide-arrow-up {
+    transform: translateY(-3px);
+  }
+  .quiet:hover svg.lucide-arrow-left {
+    transform: translateX(-3px);
+  }
+  .quiet svg,
+  .wordmark svg,
+  .practice-trigger svg,
+  .history-list button > svg,
+  .home-menu a svg {
+    transition:
+      transform 240ms var(--ease),
+      color 0.18s;
+  }
+  [role='tabpanel']:not([hidden]) {
+    animation: seat-row 210ms var(--ease);
+  }
+  details[open] > div {
+    animation: seat-row 190ms var(--ease);
+  }
+  .practice-question {
+    animation: seat-row 240ms var(--ease);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+@keyframes slide-page {
+  from {
+    transform: translate(var(--slide-x), var(--slide-y));
+  }
+  to {
+    transform: translate(0, 0);
+  }
+}
+@keyframes recede {
+  to {
+    transform: var(--recede);
+    opacity: 0.56;
+  }
+}
+@keyframes fade-page {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes seat-row {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}
+@keyframes stack-sheet {
+  from {
+    transform: translateY(-38px);
+    opacity: 0;
+  }
+}
+@keyframes checkmark {
+  from {
+    transform: scale(0.7);
+  }
+}
+@keyframes draw-check {
+  from {
+    stroke-dashoffset: 26;
+  }
+}
+@media (min-width: 640px) {
+  .home-menu > *::after {
+    position: absolute;
+    bottom: 6px;
+    left: 0;
+    right: 0;
+    content: '';
+    height: 1px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform 0.24s var(--ease);
+  }
+  .home-menu > *:hover::after,
+  .home-menu > *:focus-visible::after {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+}
+@media (max-width: 639px) and (prefers-reduced-motion: no-preference) {
+  .home-menu.is-open {
+    animation: unfold-menu 245ms var(--ease);
+  }
+  .home-menu.is-open > * {
+    animation: seat-row 245ms var(--ease) backwards;
+  }
+  .home-menu.is-open > :nth-child(2) {
+    animation-delay: 35ms;
+  }
+  .home-menu.is-open > :nth-child(3) {
+    animation-delay: 70ms;
+  }
+  .menu-toggle svg {
+    animation: turn-menu 0.23s var(--ease);
+  }
+}
+@keyframes unfold-menu {
+  from {
+    clip-path: inset(0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes turn-menu {
+  from {
+    transform: rotate(-50deg);
+    opacity: 0.3;
+  }
+}
+
+/* Keep the step rule outside the form's changing contents. */
+.setup-heading {
+  position: relative;
+}
+.setup-heading::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -29px;
+  height: 2px;
+  background: var(--acid);
+  transform: scaleX(0.5);
+  transform-origin: left;
+  transition: transform 0.36s var(--ease);
+}
+[data-step='review'] .setup-heading::after {
+  transform: scaleX(1);
+}
+#setup fieldset > div:focus-within {
+  position: relative;
+  z-index: 2;
+}
+.progress-step::after,
+.report-tab::after {
+  display: block;
+  content: '';
+  background: var(--acid);
+  height: 100%;
+  border-radius: inherit;
+  transform-origin: left;
+  transform: scaleX(0);
+  transition: transform 0.28s var(--ease);
+}
+.progress-step.reached::after,
+.report-tab[aria-selected='true']::after {
+  transform: scaleX(1);
+}
+.report-tab {
+  position: relative;
+}
+.report-tab::after {
+  position: absolute;
+  bottom: -1px;
+  width: 100%;
+  height: 2px;
+}
+.report-tab:first-child::after {
+  transform-origin: right;
+}
+:root[data-scene='reports'] #reports {
+  min-height: calc(100svh - 85px);
+}
+.empty-reports {
+  display: flex;
+  align-items: center;
+  gap: clamp(28px, 6vw, 80px);
+  padding-block: 2.5rem;
+}
+:root[data-scene='reports'] .empty-reports {
+  justify-content: center;
+  min-height: min(58svh, 520px);
+}
+.report-stack {
+  width: clamp(118px, 16vw, 172px);
+  color: var(--secondary);
+  overflow: visible;
+}
+.report-stack g {
+  transform: translateY(calc(25px * var(--depth)));
+}
+.report-stack g:first-child {
+  color: var(--edge);
+}
+.report-stack g:last-child {
+  color: var(--acid);
+}
+@media (max-width: 639px) {
+  .empty-reports {
+    flex-direction: column;
+    align-items: start;
+  }
+}
+
+/* A practice sheet sits above the selected layer and keeps that context in view. */
+html {
+  scrollbar-gutter: stable;
+}
+html:has(.warm-up[open]) {
+  overflow: hidden;
+}
+.warm-up {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(100%, 570px);
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-left: 1px solid var(--edge);
+  background: var(--ink);
+  color: var(--paper);
+  --gutter: clamp(1.25rem, 4vw, 2.75rem);
+  transform: translateX(100%);
+  transition:
+    transform 0.32s cubic-bezier(0.65, 0, 0.26, 1),
+    display 0.32s allow-discrete,
+    overlay 0.32s allow-discrete;
+}
+.warm-up[open] {
+  transform: none;
+  transition-timing-function: var(--ease);
+  transition-duration: 0.42s;
+}
+.warm-up::backdrop {
+  background: rgb(0 0 0 / 0.5);
+  opacity: 0;
+  transition:
+    opacity 0.26s ease,
+    display 0.32s allow-discrete,
+    overlay 0.32s allow-discrete;
+}
+.warm-up[open]::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  .warm-up[open] {
+    transform: translateX(100%);
+  }
+  .warm-up[open]::backdrop {
+    opacity: 0;
+  }
+}
+.practice-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--ink);
+  border-bottom: 1px solid var(--line);
+  padding: 12px calc(var(--gutter) - 12px) 12px var(--gutter);
+}
+.practice-body {
+  padding: 1.75rem var(--gutter) calc(2rem + env(safe-area-inset-bottom));
+}
+.practice-steps {
+  display: flex;
+  gap: 0.5rem;
+  margin: 1.25rem 0 1.75rem;
+}
+.practice-steps button {
+  text-align: left;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  border-bottom: 3px solid var(--line);
+  min-height: 44px;
+  font:
+    400 0.875rem 'IBM Plex Mono',
+    monospace;
+  color: var(--secondary);
+}
+.practice-steps button[aria-pressed='true'],
+.practice-steps button:hover {
+  border-color: var(--acid);
+  color: var(--acid);
+}
+.comparison {
+  scroll-margin: 88px 0 24px;
+}

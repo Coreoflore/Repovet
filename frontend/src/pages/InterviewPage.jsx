@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { usePageNavigate } from '../navigation.jsx';
 import { getSession, saveAnswer, requestReport, deleteSession } from '../services/api.js';
 import InterviewChat from '../components/InterviewChat.jsx';
 import { Loading, Failure } from '../components/Shell.jsx';
 
 export default function InterviewPage({ onAddToHistory, onDeleteFromHistory }) {
   const { sessionId } = useParams();
-  const navigate = useNavigate();
+  const navigate = usePageNavigate();
   const [session, setSession] = useState(null);
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState('');

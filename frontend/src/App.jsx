@@ -1,5 +1,14 @@
 import { useEffect, useState, lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import {
+  createBrowserRouter,
+  RouterProvider,
+  Outlet,
+  useOutletContext,
+  Link,
+  useLocation,
+} from 'react-router-dom';
+import { useDestination } from './navigation.jsx';
+import './motion.css';
 import LandingPage from './pages/LandingPage.jsx';
 import { Header, Footer, Failure, Loading } from './components/Shell.jsx';
 
@@ -19,12 +28,16 @@ function readHistory() {
 function AppContent() {
   const [history, setHistory] = useState(readHistory);
   const { pathname, hash } = useLocation();
+  useDestination();
   const home = pathname === '/';
   const interview = pathname.startsWith('/interview/');
   useEffect(() => {
-    if (!hash) window.scrollTo(0, 0);
     const title = home
-      ? 'Practice your project interview'
+      ? hash === '#reports'
+        ? 'Recent reports'
+        : hash === '#setup'
+          ? 'Set up your interview'
+          : 'Practice your project interview'
       : interview
         ? 'Interview'
         : pathname.startsWith('/report/')
@@ -33,11 +46,6 @@ function AppContent() {
             ? 'Contact'
             : 'Page unavailable';
     document.title = 'Repovet | ' + title;
-    document.querySelector('meta[name=theme-color]').content = getComputedStyle(
-      document.documentElement
-    )
-      .getPropertyValue(home && !hash ? '--acid' : '--ink')
-      .trim();
   }, [pathname, hash]);
 
   function updateHistory(items) {
@@ -58,48 +66,48 @@ function AppContent() {
   }
   return (
     <div className="flex min-h-screen flex-col">
-      <a
-        href={home ? '#setup' : '#main'}
+      <Link
+        to={home ? '#setup' : { pathname, hash: '#main' }}
         className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:top-3 focus:left-3 focus:bg-ink focus:text-paper focus:p-3"
       >
         {home ? 'Skip to interview setup' : 'Skip to content'}
-      </a>
+      </Link>
       {!home && <Header key={pathname} />}
       <main id="main" className="flex-1" tabIndex={-1}>
         <Suspense fallback={<Loading>Opening Repovet…</Loading>}>
-          <Routes>
-            <Route path="/" element={<LandingPage history={history} />} />
-            <Route
-              path="/interview/:sessionId"
-              element={
-                <InterviewPage key={pathname} onAddToHistory={add} onDeleteFromHistory={remove} />
-              }
-            />
-            <Route
-              path="/report/:sessionId"
-              element={<ReportPage key={pathname} onDeleteFromHistory={remove} history={history} />}
-            />
-            <Route path="/contact" element={<ContactPage />} />
-            <Route
-              path="*"
-              element={
-                <Failure
-                  title="Page unavailable"
-                  message="This link doesn’t match a page on Repovet."
-                />
-              }
-            />
-          </Routes>
+          <Outlet context={{ history, onAddToHistory: add, onDeleteFromHistory: remove }} />
         </Suspense>
       </main>
       {!interview && <Footer />}
     </div>
   );
 }
+
+function Home() {
+  return <LandingPage history={useOutletContext().history} />;
+}
+function Session({ Page }) {
+  const { pathname } = useLocation();
+  return <Page key={pathname} {...useOutletContext()} />;
+}
+const router = createBrowserRouter([
+  {
+    path: '/',
+    element: <AppContent />,
+    children: [
+      { index: true, element: <Home /> },
+      { path: 'interview/:sessionId', element: <Session Page={InterviewPage} /> },
+      { path: 'report/:sessionId', element: <Session Page={ReportPage} /> },
+      { path: 'contact', element: <ContactPage /> },
+      {
+        path: '*',
+        element: (
+          <Failure title="Page unavailable" message="This link doesn’t match a page on Repovet." />
+        ),
+      },
+    ],
+  },
+]);
 export default function App() {
-  return (
-    <BrowserRouter>
-      <AppContent />
-    </BrowserRouter>
-  );
+  return <RouterProvider router={router} />;
 }

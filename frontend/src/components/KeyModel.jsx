@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { gsap } from 'gsap';
+import { checkout } from '../checkout.js';
 
-const parts = ['Browser', 'API', 'App logic', 'Database'];
+const parts = checkout.map(({ layer }) => layer);
 const positions = [
   [0.85, 0.1],
   [0.105, 0.35],
@@ -190,7 +191,7 @@ export default function KeyModel({ step, advance, select, reduced, motion }) {
       >
         {parts.map((part, i) => (
           <g key={part} className={step === i + 1 ? 'chosen' : ''}>
-            <polyline />
+            <polyline pathLength="1" />
             <circle r="6" />
           </g>
         ))}

@@ -218,10 +218,8 @@ export default function ReportView({ session, history, onRestart, onDelete, onSw
               document.getElementById('tab-' + next).focus();
             }}
             className={
-              'py-4 font-medium border-b-2 ' +
-              (view === i
-                ? 'text-acid border-acid'
-                : 'text-secondary border-transparent hover:text-paper')
+              'report-tab py-4 font-medium ' +
+              (view === i ? 'text-acid' : 'text-secondary hover:text-paper')
             }
           >
             {label}

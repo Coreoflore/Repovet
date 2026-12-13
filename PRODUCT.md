@@ -26,10 +26,14 @@ Repovet builds a practice interview for a target role from the candidate's resum
 4. Review the recommendation, strengths, gaps, next steps, individual answers and supporting evidence. Reopen recent reports, start another session or delete session data.
 5. Contact the team by form or follow the community link.
 
+## Optional warm-up
+
+Before sharing a resume, a candidate can try four checkout questions about the browser, API, application logic and database. Opening the warm-up from a particular layer selects its question. Candidates can write an answer, compare it with a worked example, revise it and consider a follow-up. Answers stay in memory on the landing page and clear on reload or when leaving that page. Warm-ups never call the interview API, assign scores or create report history.
+
 ## Capabilities and Constraints
 
 - Keep the React, Vite and Tailwind frontend. Preserve the existing routes, session flow, payloads and API helpers in `frontend/src/services/api.js`. Leave `backend/` unchanged.
-- Keep `/` for setup and recent reports, `/interview/:sessionId` for practice, `/report/:sessionId` for results and `/contact` for messages. Preserve the missing-page fallback.
+- Keep `/` for setup and recent reports with `/#setup` and `/#reports` linking to their respective sections, `/interview/:sessionId` for practice, `/report/:sessionId` for results and `/contact` for messages. Preserve the missing-page fallback.
 - Support custom roles as well as the role suggestions. GitHub is optional. Do not imply that a repository was inspected in a resume-only session or that every source file is read.
 - Preserve Markdown, code preview, browser speech controls where supported, question progress, per-question drafts, resume review, exit confirmation and the completed-session redirect.
 - The upload endpoint extracts text in memory. Creating a session stores resume text on the server. The browser can cache drafts and the six most recent report entries. Reopening a report fetches the session. Explain deletion scope and only report a successful save or deletion when confirmed.

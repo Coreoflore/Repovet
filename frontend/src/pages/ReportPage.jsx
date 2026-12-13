@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { PageLink as Link, usePageNavigate } from '../navigation.jsx';
 import { deleteSession, getSession } from '../services/api.js';
 import { Loading, Failure, Confirm } from '../components/Shell.jsx';
 import ReportView from '../components/ReportView.jsx';
 
 export default function ReportPage({ onDeleteFromHistory, history }) {
   const { sessionId } = useParams();
-  const navigate = useNavigate();
+  const navigate = usePageNavigate();
   const [session, setSession] = useState(null);
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState('');

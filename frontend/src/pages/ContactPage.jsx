@@ -45,12 +45,12 @@ export default function ContactPage() {
     }
   }
   return (
-    <div className="workspace max-w-[640px] arrival">
+    <div className="workspace max-w-[640px] contact-page">
       <h1 className="title">Contact the team</h1>
       {status === 'sent' ? (
         <section role="status" className="mt-8 rule py-7 arrival">
           <h2 tabIndex={-1} ref={success} className="heading flex items-center gap-3">
-            <Check className="text-acid" />
+            <Check className="text-acid file-check" />
             Message sent
           </h2>
           <p className="text-secondary my-4">Thanks for writing to Team Cadence.</p>

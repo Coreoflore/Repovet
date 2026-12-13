@@ -267,7 +267,9 @@ export default function InterviewChat({
             {questions.map((_, i) => (
               <div
                 key={i}
-                className={'h-1 flex-1 rounded-sm ' + (i <= index ? 'bg-acid' : 'bg-line')}
+                className={
+                  'progress-step h-1 flex-1 rounded-sm bg-line ' + (i <= index ? 'reached' : '')
+                }
               />
             ))}
           </div>
@@ -328,7 +330,7 @@ export default function InterviewChat({
               }}
             />
             {preview && (
-              <div className="min-h-44 border border-line p-4 rounded-md">
+              <div className="min-h-44 border border-line p-4 rounded-md arrival">
                 <MarkdownRenderer text={answer} />
               </div>
             )}

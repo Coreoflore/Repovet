@@ -1,53 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, RotateCcw } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
+import { usePageNavigate, useReducedMotion } from '../navigation.jsx';
+import { checkout } from '../checkout.js';
+import WarmUp from '../components/WarmUp.jsx';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  RotateCcw,
+  CirclePlay,
+} from 'lucide-react';
 import { Header } from '../components/Shell.jsx';
 import KeyModel from '../components/KeyModel.jsx';
 import OnboardingForm from '../components/OnboardingForm.jsx';
 import SessionHistory from '../components/SessionHistory.jsx';
 import './landing.css';
 
-const examples = [
-  [
-    'Browser',
-    'What stops a second click from placing the same order twice?',
-    'Walk through the time between pressing Enter and receiving the first response.',
-  ],
-  [
-    'API',
-    'What if the order succeeds but the response never arrives?',
-    'Explain how your API would recognize a retry and return the original order.',
-  ],
-  [
-    'Application',
-    'What happens if the price changes during checkout?',
-    'Decide where the price is checked and what the customer sees before paying.',
-  ],
-  [
-    'Database',
-    'Two people order the last item. Who gets it?',
-    'Explain how your database keeps both orders from claiming the same stock.',
-  ],
-];
-
-const end = examples.length + 1;
-
-function useReducedMotion() {
-  const [reduced, setReduced] = useState(
-    () => matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
-  useEffect(() => {
-    const query = matchMedia('(prefers-reduced-motion: reduce)');
-    const change = () => setReduced(query.matches);
-    query.addEventListener('change', change);
-    return () => query.removeEventListener('change', change);
-  }, []);
-  return reduced;
-}
+const end = checkout.length + 1;
 
 export default function LandingPage({ history }) {
-  const navigate = useNavigate();
-  const { hash } = useLocation();
+  const navigate = usePageNavigate();
+  const [practice, setPractice] = useState(null);
+  const { hash, key } = useLocation();
   const story = useRef(null),
     stage = useRef(null),
     motion = useRef(null);
@@ -57,21 +32,17 @@ export default function LandingPage({ history }) {
   const scrollMode = !reduced && !manual;
   const closing = step === end;
   const example = closing
-    ? [
-        'Your turn',
-        'Now try your project.',
-        'Choose a role and upload your resume. You can review the extracted text before we create your questions.',
-      ]
-    : examples[step - 1];
+    ? {
+        text: 'Now try your project.',
+        hint: 'Choose a role and upload your resume. You can review the extracted text before we create your questions.',
+      }
+    : checkout[step - 1];
+  const start = () => navigate('/#setup');
+  const warmUp = () => setPractice(!step || closing ? 0 : step - 1);
 
-  function jump(id) {
-    const el = document.getElementById(id);
-    el?.scrollIntoView({ block: 'start', behavior: 'instant' });
-    el?.focus({ preventScroll: true });
-  }
   useEffect(() => {
-    if (hash === '#reports' || hash === '#setup') jump(hash.slice(1));
-  }, [hash]);
+    if (!hash) setStep(0);
+  }, [hash, key]);
   useEffect(() => {
     const el = stage.current;
     const observer = new ResizeObserver(() => setManual(el.offsetHeight > window.innerHeight + 8));
@@ -124,9 +95,9 @@ export default function LandingPage({ history }) {
       >
         <div ref={stage} className="hero-stage">
           <Header
-            reset={() => select(0)}
+            reset={() => (hash ? navigate('/') : select(0))}
             explore={() => select(1)}
-            history={() => jump('reports')}
+            history={() => navigate('/#reports')}
           />
           <div className="hero-main frame">
             <div className="hero-copy">
@@ -148,8 +119,8 @@ export default function LandingPage({ history }) {
                         </>
                       )}
                     </div>
-                    <h2>{example[1]}</h2>
-                    <p>{example[2]}</p>
+                    <h2>{example.text}</h2>
+                    <p>{example.hint}</p>
                   </div>
                 )}
               </div>
@@ -159,9 +130,14 @@ export default function LandingPage({ history }) {
                   about your code. Get feedback on each answer.
                 </p>
               )}
-              <button className="start" onClick={() => jump('setup')}>
-                Start an interview <ArrowUpRight size={23} strokeWidth={2.25} />
-              </button>
+              <div className="hero-actions">
+                <button className="start" onClick={start}>
+                  Start an interview <ArrowUpRight size={23} strokeWidth={2.25} />
+                </button>
+                <button className="practice-trigger" onClick={warmUp} aria-haspopup="dialog">
+                  <CirclePlay size={20} /> Warm up
+                </button>
+              </div>
             </div>
             <KeyModel
               motion={motion}
@@ -192,7 +168,7 @@ export default function LandingPage({ history }) {
             </button>
             <div className="rail-name" aria-hidden="true">
               <span className="hatch" />{' '}
-              {step && !closing ? '0' + step + ' / ' + example[0] : 'Fig. 01 / Enter key'}
+              {step && !closing ? '0' + step + ' / ' + example.layer : 'Fig. 01 / Enter key'}
             </div>
             <div className="flex items-center gap-3 sm:gap-5">
               <div className="rail-track" aria-hidden="true">
@@ -217,11 +193,20 @@ export default function LandingPage({ history }) {
           </div>
         </div>
       </section>
-      <OnboardingForm onSessionReady={(s) => navigate('/interview/' + s.sessionId)} />
+      <OnboardingForm
+        onWarmUp={warmUp}
+        onSessionReady={(s) => navigate('/interview/' + s.sessionId)}
+      />
       <SessionHistory
         items={history}
         onOpen={(item) => navigate('/report/' + item.sessionId)}
-        onStart={() => jump('setup')}
+        onStart={start}
+      />
+      <WarmUp
+        index={practice}
+        onChoose={setPractice}
+        onClose={() => setPractice(null)}
+        onStart={start}
       />
     </>
   );

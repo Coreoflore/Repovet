@@ -1,7 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useLayoutEffect, useRef } from 'react';
 import { createSession, uploadResume } from '../services/api.js';
 
 import {
+  CirclePlay,
+  ArrowUp,
   ArrowRight,
   ArrowLeft,
   Upload,
@@ -15,6 +17,7 @@ import {
   LoaderCircle,
 } from 'lucide-react';
 import { Milestone } from './Shell.jsx';
+import { PageLink, changeStep } from '../navigation.jsx';
 
 const roles = [
   'Full-Stack Engineer',
@@ -174,7 +177,7 @@ function repoIssue(value) {
   return 'Paste a full link like https://github.com/owner/project.';
 }
 
-export default function OnboardingForm({ onSessionReady }) {
+export default function OnboardingForm({ onSessionReady, onWarmUp }) {
   const [file, setFile] = useState(null);
   const [repoUrls, setRepoUrls] = useState(['']);
   const [targetRole, setRole] = useState('');
@@ -189,7 +192,7 @@ export default function OnboardingForm({ onSessionReady }) {
   const review = status === 'review';
   const reading = status === 'reading';
   const repos = repoUrls.map((r) => r.trim()).filter(Boolean);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (status !== 'reading' && last.current !== status) {
       section.current.scrollIntoView({ block: 'start' });
       section.current.focus({ preventScroll: true });
@@ -235,7 +238,7 @@ export default function OnboardingForm({ onSessionReady }) {
             throw new Error('No text found. Choose a resume with selectable text.');
           setParsed(resumeText);
         }
-        setStatus('review');
+        changeStep('next', () => setStatus('review'));
       } catch (error) {
         setErrors({ resume: error.message });
         setStatus('edit');
@@ -284,12 +287,19 @@ export default function OnboardingForm({ onSessionReady }) {
           }
         />
       ) : (
-        <form noValidate onSubmit={submit}>
-          <div className="split mb-7">
+        <form noValidate onSubmit={submit} data-step={review ? 'review' : 'edit'}>
+          <div className="split mb-7 setup-heading">
             <h2 className="title" id="setup-title">
               {review ? 'Check your resume' : 'Set up your interview'}
             </h2>
-            <span className="measure text-secondary">{review ? '02' : '01'} / 02</span>
+            <div className="flex items-center justify-between gap-6 max-sm:w-full">
+              <span className="measure text-secondary" key={review ? 'two' : 'one'}>
+                {review ? '02' : '01'} / 02
+              </span>
+              <PageLink className="quiet" to="/">
+                Home <ArrowUp size={16} />
+              </PageLink>
+            </div>
           </div>
           {review ? (
             <div className="arrival rule pt-6">
@@ -305,13 +315,15 @@ export default function OnboardingForm({ onSessionReady }) {
                 <button
                   type="button"
                   className="quiet"
-                  onClick={() => {
-                    setStatus('edit');
-                    setFile(null);
-                    setParsed('');
-                    setErrors({});
-                    requestAnimationFrame(() => upload.current?.focus());
-                  }}
+                  onClick={() =>
+                    changeStep('back', () => {
+                      setStatus('edit');
+                      setFile(null);
+                      setParsed('');
+                      setErrors({});
+                      requestAnimationFrame(() => upload.current?.focus());
+                    })
+                  }
                 >
                   Change file
                 </button>
@@ -380,7 +392,7 @@ export default function OnboardingForm({ onSessionReady }) {
                   />
                   <span className="min-w-0 flex gap-3 items-center">
                     {file && !errors.resume ? (
-                      <Check className="text-acid" size={21} />
+                      <Check className="text-acid file-check" size={21} />
                     ) : (
                       <Upload size={20} />
                     )}
@@ -475,7 +487,7 @@ export default function OnboardingForm({ onSessionReady }) {
                 {repoUrls.map((url, i) => {
                   const id = 'repo-' + i;
                   return (
-                    <div className="mb-2" key={i}>
+                    <div className="mb-2 repository-row" key={i}>
                       <div className="flex gap-2 items-center">
                         <div className="relative flex-1 min-w-0">
                           <GitBranch size={18} className="absolute left-3 top-4 text-secondary" />
@@ -538,20 +550,26 @@ export default function OnboardingForm({ onSessionReady }) {
               <button
                 type="button"
                 className="quiet"
-                onClick={() => {
-                  setStatus('edit');
-                  setErrors({});
-                }}
+                onClick={() =>
+                  changeStep('back', () => {
+                    setStatus('edit');
+                    setErrors({});
+                  })
+                }
               >
                 <ArrowLeft size={16} />
                 Edit details
               </button>
             ) : (
-              <p role="status" className="hint">
-                {reading
-                  ? 'Extracting text from your resume…'
-                  : 'You’ll check the text before starting.'}
-              </p>
+              <div role="status" className="hint">
+                {reading ? (
+                  'Extracting text from your resume…'
+                ) : (
+                  <button type="button" className="quiet" onClick={onWarmUp} aria-haspopup="dialog">
+                    <CirclePlay size={18} /> Warm up without a resume
+                  </button>
+                )}
+              </div>
             )}
             <button className="action w-full sm:w-auto" type="submit" disabled={reading}>
               {reading ? 'Reading resume' : review ? 'Start interview' : 'Review resume'}

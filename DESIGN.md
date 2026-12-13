@@ -30,17 +30,23 @@ Keep setup, practice, report and history on a shared reading axis up to 800 px w
 
 ## Movement
 
-The key is the only continuous story. Pressing it exposes the work inside a familiar action. The camera follows the relevant layer while the sample question changes. Scroll, tap and keyboard controls can move the sequence. Allow an immediate jump to the form and never require playback to begin an interview.
+The key is the only continuous story. Pressing it exposes the work inside a familiar action. The camera follows the relevant layer while the sample question changes. Scroll, tap and keyboard controls can move the sequence. The start action opens setup directly, skipping the intermediate layers.
 
 Model the cap, switch plate, circuit board and housing as separate parts under studio lighting. Render on demand. Use a static rendering of this assembly when graphics support is unavailable. Keep question text, controls and examples accessible independently of the scene.
 
 Use short, interruptible feedback for control presses, session creation and report arrival. Never hold a response to play animation. With reduced motion enabled, remove camera travel, inertia and scrolling transitions. Keep the example sequence available by explicit selection.
 
+The pinned sequence uses native scrolling. GSAP handles the press, separation and camera travel. Three.js projects each part’s anchor onto the label lines. Render only while the position, pointer or viewport changes. A press takes 120 ms and the camera settles over 630 ms. After the fourth question, reassemble the model and invite the candidate to try their own project.
+
+Setup and recent reports slide up over the key in 510 ms. Contact enters from the side in 450 ms. The return trip reverses the direction. React Router coordinates native view transitions, so scrolling, focus and history all arrive at the destination together. On browsers without view transitions, use a short entrance on the destination. A keyboard skip link should always bypass animation.
+
+Keep changes within a task smaller. Resume review and editing move horizontally in 295 ms. The progress rule extends after extraction. The active interview segment fills on advance, and report tabs reveal the requested text immediately. Let the question, cursor and reading position stay still during typing.
+
+The warm-up opens as a right-hand sheet over the selected example. It fills a phone screen and leaves the project visible on desktop. Keep the four question numbers stable. A check means the candidate wrote an answer. Sample answers and follow-ups are for self-review.
+
 ## Writing
 
 Use direct, conversational prompts. Label the example. Never imply analysis of code the candidate did not share. Treat findings as practice guidance and keep answer scores separate from the recommendation.
-
-The pinned sequence uses native scrolling. GSAP handles the press, separation and camera travel. Three.js projects each part’s anchor onto the label lines. Render only while the position, pointer or viewport changes. A press takes 120 ms and the camera settles over 630 ms. After the fourth question, reassemble the model and invite the candidate to try their own project.
 
 ## Assets
 

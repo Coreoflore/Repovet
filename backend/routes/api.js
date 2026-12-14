@@ -5,7 +5,7 @@ import Session from '../models/Session.js';
 import Answer from '../models/Answer.js';
 import { fetchRepoMetadata } from '../services/githubService.js';
 import { extractResumeText, uploadResume, validateResumeText } from '../services/uploadService.js';
-import { summarizeAnswerQuality } from '../services/answerService.js';
+import { evaluateAnswerText, summarizeAnswerQuality } from '../services/answerService.js';
 import {
   generateCandidateAnalysis,
   generateFinalReport,
@@ -320,9 +320,18 @@ router.post('/sessions/:id/answer', asyncHandler(async (request, response) => {
     return;
   }
 
+  const quality = evaluateAnswerText(answerText);
+  if (!quality.accepted) {
+    response.status(422).json({
+      error: 'That answer does not contain enough meaningful language. Please answer with a few complete words, a concrete example, and your reasoning.',
+      flags: quality.flags
+    });
+    return;
+  }
+
   const answer = await Answer.findOneAndUpdate(
     { sessionId: id, questionId: String(questionIndex) },
-    { $set: { answerText: answerText.trim(), timestamp: new Date() } },
+    { $set: { answerText: answerText.trim(), qualityScore: quality.score, qualityFlags: quality.flags, timestamp: new Date() } },
     { new: true, upsert: true, setDefaultsOnInsert: true }
   );
 

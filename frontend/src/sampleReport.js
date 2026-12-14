@@ -5,7 +5,7 @@ import { checkout } from './checkout.js';
 const examples = [
   [
     checkout[0].text,
-    'I disabled the order button as soon as the form was submitted. I checked the pending state in the submit handler too, so hitting Enter twice had the same protection.',
+    'I disabled the order button as soon as the form was submitted. Keyboard: I also checked the pending state in the submit handler so hitting Enter twice had the same protection.',
     82,
     'You covered both the mouse and keyboard paths. A refresh clears browser state, so explain how the server detects another request for the same order.',
     'You guarded the submit handler as well as the button.',
@@ -29,7 +29,7 @@ const examples = [
   ],
   [
     checkout[3].text,
-    'I used an update that only succeeds when stock is positive. If the affected row count is zero, we show sold out. I wrapped that update and the order insert in one transaction.',
+    'I used an update that only succeeds when stock is positive. Sold Out: If the affected row count is zero, we tell the customer the item is unavailable. Transaction: I wrapped that update and the order insert in one transaction.',
     94,
     'The conditional update prevents competing buyers from reserving the same unit. Add a test showing what happens when the order insert fails.',
     'You connected the database result to the customer experience.',
@@ -83,6 +83,19 @@ export const sampleReport = {
     answer_reviews: examples.map(([, answer, score, feedback, strength, gap], index) => ({
       question_id: String(index),
       score,
+      breakdown: [
+        [34, 25, 15, 8],
+        [14, 11, 5, 1],
+        [37, 27, 16, 8],
+        [39, 29, 18, 8],
+        [23, 19, 12, 3],
+        [36, 25, 16, 9],
+      ].map(([correctness, relevance, reasoning, validation]) => ({
+        correctness,
+        relevance,
+        reasoning,
+        validation,
+      }))[index],
       feedback,
       strengths: strength ? [strength] : [],
       gaps: [gap],

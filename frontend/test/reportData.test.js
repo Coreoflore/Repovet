@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detailCounts, reviewRows } from '../src/reportData.js';
+import { detailCounts, reviewRows, needsReview, reportEvidence } from '../src/reportData.js';
 
 test('a partial review stays with its question when answers arrive out of order', () => {
   const rows = reviewRows({
@@ -69,4 +69,40 @@ test('a count of zero detailed answers differs from an unavailable count', () =>
   assert.equal(detailCounts({ answered_count: 3 }), null);
   assert.equal(detailCounts({ answered_count: 3, substantive_count: 4 }), null);
   assert.equal(detailCounts(null), null);
+});
+
+test('a saved report with three detailed answers but no scores offers recovery', () => {
+  const session = {
+    questions: [{}, {}, {}],
+    answers: ['Example one', 'Example two', 'Example three'].map((answerText, i) => ({
+      answerText,
+      questionId: String(i),
+    })),
+    finalReport: {
+      answer_quality: { answered_count: 3, substantive_count: 3 },
+      recommended_level: 'Insufficient evidence',
+      answer_reviews: [],
+      evidence: [],
+    },
+  };
+  assert.equal(needsReview(session), true);
+  assert.deepEqual(
+    reportEvidence(session.finalReport, reviewRows(session)).map((item) => item.quote),
+    session.answers.map((item) => item.answerText)
+  );
+  session.finalReport.answer_reviews = session.answers.map(({ questionId }) => ({
+    question_id: questionId,
+    score: 0,
+    feedback: 'Add a specific example.',
+  }));
+  assert.equal(needsReview(session), false);
+  session.finalReport.answer_reviews.pop();
+  assert.equal(needsReview(session), true);
+});
+
+test('a complete report keeps the original evidence without extra excerpts', () => {
+  const evidence = [
+    { source: 'resume', claim: 'API', detail: 'Implemented service', quote: 'Built an API.' },
+  ];
+  assert.deepEqual(reportEvidence({ evidence }, [{ answer: 'Example response' }]), evidence);
 });

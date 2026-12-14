@@ -11,63 +11,44 @@
   [![Backend: Node.js + Express](https://img.shields.io/badge/Backend-Node.js%20%7C%20Express-68A063.svg)](https://nodejs.org/)
   [![Database: MongoDB Atlas](https://img.shields.io/badge/Database-MongoDB%20Atlas-47A248.svg)](https://www.mongodb.com/atlas)
 
-  [Features](#-key-features) • [How It Works](#-how-it-works)
+  [Practice flow](#practice-flow) • [Run locally](#run-locally) • [Operations](backend/OPERATIONS.md)
 
 </div>
 
 ---
 
-> [!NOTE]
-> **Built by Team Cadence:** Repovet bridges the gap between generic LeetCode grinding and real-world technical interviews. By analyzing a candidate's **resume claims** alongside their **actual GitHub repository source code**, Repovet generates realistic, role-tailored interview practice and feedback.
+Team Cadence built Repovet for students and early-career developers preparing for placements. Bring a project from your resume and practice explaining your decisions, trade-offs and results.
 
----
+## Practice flow
 
-## 💡 The Problem vs. The Repovet Solution
+1. Try the browser-only warm-up or open `/report/sample` to see a fictional interview.
+2. For a personal session, review the text from a PDF or DOCX resume, specify a role and choose 3–10 questions. You can add up to five public GitHub repositories. Repovet samples selected files and records gaps in coverage.
+3. Answer in rich text or Markdown. Adaptive mode can replace an upcoming question with a follow-up while keeping your chosen session length.
+4. Review each answer, the evidence behind the feedback and practice steps. Print the full report or revisit recent sessions in the same browser. Scores apply to individual answers. They do not predict hiring outcomes.
 
-| Traditional Tech Interview Prep | ◈ Repovet Project-Grounded Practice |
-| :--- | :--- |
-| **Generic LeetCode Grinding:** Hundreds of hours spent solving abstract puzzles unrelated to real work. | **Grounded in Your Actual Code:** Practice explaining and defending the custom hooks, API endpoints, and schemas you built. |
-| **One-Size-Fits-All Questions:** Irrelevant questions that ignore your target position. | **Role-Tailored Blueprints:** Customized question depth for Cybersecurity, DevOps, Full-Stack, AI, or Student roles. |
-| **Silent Text Questions:** Static text boxes with no audio context. | **Audio Read-Aloud (TTS):** Click the speaker button to hear questions spoken aloud, simulating a real interview room. |
-| **No Actionable Roadmap:** Binary pass/fail results with no guidance on how to improve. | **Detailed Feedback Report:** Comprehensive readiness score, architectural strengths, and targeted study roadmap. |
+## Run locally
 
----
+Use Node.js 22.16 or later, npm, a development MongoDB database and a model provider key. Node.js 24 was used for testing. Run these commands from the repository root.
 
-## 🛠️ How It Works
-
-```mermaid
-graph TD
-    A[Upload Resume PDF/DOCX] --> B(Extract Resume Claims & Skills)
-    C[Enter GitHub Repo URLs] --> D(Fetch Source Code & Readmes)
-    E[Select/Type Target Role] --> F{AI Question Engine}
-    B --> F
-    D --> F
-    F --> G[Generate Role-Tailored Questions]
-    G --> H[Interactive AI Practice Session]
-    H --> I(Listen via Audio TTS Read-Aloud)
-    H --> J(Type Technical Answers)
-    J --> K[AI Response Evaluation]
-    K --> L[Generate Technical Readiness Report]
+```sh
+npm ci --prefix backend
+npm ci --prefix frontend
 ```
 
-1. **Resume & GitHub Fusion:** Upload your resume (PDF/DOCX) and link public GitHub repositories. Repovet parses your listed experience and inspects actual source code, commit history, and framework setups.
-2. **Role Blueprinting:** Choose or type any target role (e.g. *Cybersecurity Engineer*, *DevOps*, *Full-Stack*, or *Student*).
-3. **Session Builder:** An animated loading screen provides real-time progress as AI constructs a personalized 3–12 question interview roadmap.
-4. **Interactive Practice Chat:** Experience deep-dive technical questions grounded in your project code. Listen to questions via Audio TTS read-aloud and submit detailed technical answers.
-5. **Readiness Feedback Report:** Receive an overall readiness score (e.g. 87/100), verified technical strengths, identified skill gaps, and actionable prep recommendations.
+On a fresh install, copy [backend/.env.example](backend/.env.example) to `backend/.env`. Set `MONGODB_URI` and `GROQ_API_KEY` for the default provider. Keep existing secrets private. Start the API and the web app in separate terminals.
 
----
+```sh
+npm run dev --prefix backend
+npm run dev --prefix frontend
+```
 
-## ✨ Key Features
+Open [localhost:5173](http://localhost:5173). Vite proxies `/api` to the backend, which defaults to port 5000. The sample report and warm-up work without provider credentials.
 
-- 🎯 **Searchable Target Role Combobox:** Select from expanded industry roles or type any custom position (e.g. *"Student"* or *"Security Researcher"*) with real-time filtering and custom role validation.
-- 💻 **Deep Codebase Integration:** Sequential, batched GitHub API fetching inspects actual project source code, file structures, custom hooks, and documentation.
-- 🔊 **Audio Read-Aloud (Text-to-Speech):** Click the speaker button during practice sessions to hear questions spoken aloud to simulate a real audio interview.
-- ⏳ **Real-Time Session Builder:** Dedicated loading screen with glowing spinner and animated pulse indicators for parsing skills, fetching code, and generating questions.
-- 📊 **Comprehensive Evaluation Report:** Highlights architectural strengths, identified skill gaps, placement readiness score, and targeted study tips.
-- 🔄 **Multi-Key Rotation & Failover:** Automatic key scanning switches seamlessly between API keys upon hitting rate limits for 100% uptime.
-- 🛡️ **Enterprise Security & Reliability:** XML-delimited prompt injection sandboxing, Express API rate-limiting (100 req / 5 min), and real-time Discord Webhook logging alerts.
-- 🎨 **Modern Glassmorphic UI:** Built with dark mode aesthetics, hero tagline typing effect, centered gradient fading line, and memoized voice scoring.
+## Verify and deploy
+
+Run `npm test` and `npm run build` at the root. The standalone MongoDB test needs a local `mongod` binary. See the [operations guide](backend/OPERATIONS.md) for full test setup, provider selection, production configuration and data retention.
+
+**Upgrading an existing installation?** Sessions are now linked to the browser that created them. Read the [legacy recovery procedure](backend/OPERATIONS.md#recover-an-older-session) before switching traffic. A session URL alone no longer grants access.
 
 ---
 

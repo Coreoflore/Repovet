@@ -1,86 +1,91 @@
 const commonAnswerWords = new Set([
-  'a', 'about', 'after', 'again', 'also', 'and', 'because', 'before', 'by', 'for',
-  'from', 'had', 'have', 'i', 'in', 'into', 'it', 'my', 'of', 'on', 'or', 'our',
-  'project', 'so', 'that', 'the', 'their', 'then', 'they', 'this', 'through', 'to',
-  'used', 'was', 'we', 'when', 'with', 'would'
+  'a',
+  'about',
+  'after',
+  'again',
+  'also',
+  'am',
+  'and',
+  'because',
+  'before',
+  'by',
+  'for',
+  'from',
+  'had',
+  'have',
+  'i',
+  'in',
+  'into',
+  'it',
+  'my',
+  'of',
+  'ok',
+  'okay',
+  'on',
+  'or',
+  'our',
+  'project',
+  'so',
+  'that',
+  'the',
+  'their',
+  'then',
+  'they',
+  'this',
+  'through',
+  'to',
+  'used',
+  'was',
+  'we',
+  'when',
+  'with',
+  'would',
 ]);
 
-function wordsIn(text) {
-  return text.toLowerCase().match(/[a-z][a-z'-]*/g) || [];
-}
-
+// A layout change must not affect the score. Treat code as evidence and
+// leave ambiguous or concise technical answers for the rubric to judge.
 export function evaluateAnswerText(answerText) {
-  const text = typeof answerText === 'string' ? answerText.trim() : '';
-  const words = wordsIn(text);
-  const letters = text.match(/[a-z]/gi) || [];
-  const normalizedWords = words.map((word) => word.replace(/^['-]|['-]$/g, ''));
+  const raw = typeof answerText === 'string' ? answerText.trim() : '';
+  const text = raw
+    .replace(/\[([^\]]{1,512})\]\([^)]+\)/g, '$1')
+    .replace(/[\x60*_~>#]/g, ' ')
+    .replace(/\s+/gu, ' ')
+    .trim()
+    .toLowerCase();
+  const words = text.match(/[\p{L}\p{N}]+(?:['’][\p{L}]+)?/gu) || [];
+  const phrase = words.join(' ').replaceAll('’', "'");
   const flags = [];
-  let score = 100;
-
-  if (text.length < 15) {
-    flags.push('too_short');
-    score -= 45;
-  }
-
-  if (words.length < 3) {
-    flags.push('too_few_words');
-    score -= 35;
-  }
-
-  if (letters.length > 12 && !/\s/.test(text)) {
-    flags.push('unspaced_text');
-    score -= 80;
-  }
-
-  if (/(.)\1{4,}/i.test(text)) {
-    flags.push('repeated_characters');
-    score -= 70;
-  }
-
-  const uniqueWordRatio = words.length ? new Set(words).size / words.length : 0;
-  if (words.length >= 3 && uniqueWordRatio < 0.5) {
-    flags.push('repeated_words');
-    score -= 55;
-  }
-
-  const naturalWordCount = normalizedWords.filter((word) => (
-    commonAnswerWords.has(word) ||
-    word.length <= 3 ||
-    /(ing|ed|tion|ment|able|ous|ive|ly)$/.test(word)
-  )).length;
-
-  if (words.length >= 3 && naturalWordCount === 0 && words.length <= 8) {
-    flags.push('unlikely_language');
-    score -= 65;
-  }
-
-  const cleanedText = text.replace(/[^a-z0-9'\s]/gi, '').replace(/\s+/g, ' ').trim().toLowerCase();
-  const weakPhrase = /^(i\s+(?:don't|do\s+not|dont)\s+(?:really\s+|fucking\s+)*know|idk|dunno|no\s+idea|no\s+clue|not\s+sure|i\s+am\s+not\s+sure|dont\s+know|skip|pass)$/i.test(cleanedText) ||
-    /^(i\s+(?:don't|do\s+not|dont)\s+(?:really\s+|fucking\s+)*know|idk|dunno|no\s+idea|no\s+clue|dont\s+know)/i.test(cleanedText);
-  if (weakPhrase) {
+  const code =
+    /\x60{3}[\w-]*\s*[\s\S]*?[=(){};][\s\S]*?\x60{3}|=>|[a-z_]\w*\s*\([^)]*\)\s*[;{]|[a-z_]\w*\s*(?:===?|[+*/-]=|>=|<=)\s*\w+/i.test(
+      raw
+    );
+  if (
+    !words.length ||
+    (!code &&
+      /^(?:i (?:don't|do not|dont) (?:really |fucking )*know(?: so yeah)?|idk|dunno|no idea|no clue|not sure|i am not sure|dont know|skip|pass)$/.test(
+        phrase
+      ))
+  )
     flags.push('weak_answer');
-    score -= 45;
-  }
-
-  return {
-    accepted: !flags.some((flag) => [
-      'too_short',
-      'too_few_words',
-      'unspaced_text',
-      'repeated_characters',
-      'repeated_words',
-      'unlikely_language'
-    ].includes(flag)),
-    substantive: score >= 55 && !weakPhrase,
-    score: Math.max(0, Math.min(100, score)),
-    flags
-  };
+  if (!code && words.length && words.every((w) => /^(.)\1{4,}$/u.test(w)))
+    flags.push('repeated_characters');
+  if (!code && words.length >= 5 && new Set(words).size === 1) flags.push('repeated_words');
+  if (
+    !code &&
+    words.length > 0 &&
+    words.every((w) => /^(?:asdf\w*|qwerty\w*|zxcv\w*|poiuy\w*|lkjh\w*|fdsa\w*)$/.test(w))
+  )
+    flags.push('unlikely_language');
+  if (!code && words.length <= 3 && words.every((w) => commonAnswerWords.has(w)))
+    flags.push('too_short');
+  const substantive = !flags.length;
+  return { accepted: substantive, substantive, score: substantive ? 100 : 0, flags };
 }
 
 export function summarizeAnswerQuality(answers) {
   const evaluated = answers.map((answer) => ({
     ...answer,
-    quality: evaluateAnswerText(answer.answerText)
+    quality: evaluateAnswerText(answer.answerText),
   }));
   const weakAnswers = evaluated.filter(({ quality }) => !quality.substantive);
 
@@ -88,6 +93,9 @@ export function summarizeAnswerQuality(answers) {
     answered_count: evaluated.length,
     substantive_count: evaluated.length - weakAnswers.length,
     weak_count: weakAnswers.length,
-    weak_questions: weakAnswers.map(({ questionId, quality }) => ({ questionId, flags: quality.flags }))
+    weak_questions: weakAnswers.map(({ questionId, quality }) => ({
+      questionId,
+      flags: quality.flags,
+    })),
   };
 }

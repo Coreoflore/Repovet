@@ -181,7 +181,7 @@ export default function KeyModel({ step, advance, select, reduced, motion }) {
   }, [step, reduced]);
   return (
     <div className={'assembly ' + (step ? 'inspecting' : '')} ref={figure}>
-      <img className="key-poster" src="/enter.webp" alt="" fetchPriority="high" />
+      <img className="key-poster" src="/enter.webp" alt="" fetchpriority="high" />
       <canvas aria-hidden="true" ref={canvas} />
       <svg
         className="leader-lines"

@@ -1,56 +1,49 @@
-import { MousePointer2 } from 'lucide-react';
+import { MousePointer2, RefreshCw } from 'lucide-react';
 import { detailCounts } from '../reportData.js';
 
-// Three offset sheets mirror the stack in the wordmark. The top sheet
-// carries the report glyph, separate from the real score plot.
-function ReportMark() {
+// Move one chip through the stack. A sheet above it becomes a wireframe.
+function ReportMark({ tab }) {
+  const level = 1 - tab;
   return (
-    <svg className="report-mark" viewBox="0 0 198 192" fill="none" aria-hidden="true">
-      <defs>
-        <pattern
-          id="engraving"
-          width="4"
-          height="4"
-          patternUnits="userSpaceOnUse"
-          patternTransform="rotate(30)"
-        >
-          <path d="M0 0V4" stroke="currentColor" strokeWidth="1.6" />
-        </pattern>
-      </defs>
-      <g stroke="currentColor" strokeWidth="1.2">
-        <path d="M7 13h12m-6-6v12M179 13h12m-6-6v12M7 179h12m-6-6v12M179 179h12m-6-6v12" />
-        <path strokeDasharray="2 4" d="M99 1v189M12 40v106M186 40v106" />
-        <path fill="url(#engraving)" stroke="none" d="m12 134 87-45 87 45-87 46z" />
-        {[2, 1, 0].map((n) => (
-          <g className="drawing-sheet" key={n} style={{ '--sheet': n }} strokeLinejoin="round">
-            <path fill="currentColor" d="m12 55 87 45 87-45v6l-87 45-87-45z" />
-            <path fill="var(--acid)" strokeWidth="2.2" d="m12 55 87-45 87 45-87 45z" />
-            <path d="m24 55 75-39 75 39-75 39z" />
-            {n === 0 && (
-              <g transform="matrix(1 .52 -1 .52 99 55)">
-                <path fill="currentColor" d="M-27 -31H27V31H-27z" />
-                <path stroke="var(--acid)" strokeWidth="3.5" d="M-19 21H18M-19 13H4" />
-                <path
-                  stroke="var(--acid)"
-                  strokeWidth="6"
-                  d="M-14 4V-9M-4 4V-19M6 4V-12M16 4V-23"
-                />
-              </g>
-            )}
-            <path stroke="var(--acid)" strokeWidth="1.6" d="m23 64 10 5m3 1.5 4 2" />
-          </g>
+    <div className="report-mark" aria-hidden="true">
+      <svg viewBox="0 0 160 160" fill="none" stroke="currentColor">
+        <path d="M4 10h12M10 4v12M144 10h12M150 4v12M4 150h12M10 144v12M144 150h12M150 144v12" />
+        <path d="M80 0v160M10 43v74M150 43v74" strokeDasharray="2 4" />
+      </svg>
+      <div className="report-model" style={{ '--level': level }}>
+        {[-1, 0, 1].map((depth) => (
+          <div
+            key={depth}
+            className="drawing-sheet"
+            style={{ '--depth': depth }}
+            data-state={depth === level ? 'active' : depth > level ? 'above' : 'below'}
+          />
         ))}
-      </g>
-    </svg>
+        <div className="report-chip">
+          <svg viewBox="0 0 100 100" fill="none">
+            <path
+              d="M8 22v-14h14M78 8h14v14M92 78v14H78M22 92H8V78"
+              stroke="currentColor"
+              strokeWidth="2.5"
+            />
+            <path d="M23 18H77V82H23Z" fill="currentColor" />
+            <path d="M32 62H68M32 70H54" stroke="var(--acid)" strokeWidth="3" />
+            <path d="M35 54V40M45 54V31M55 54V38M65 54V26" stroke="var(--acid)" strokeWidth="6" />
+          </svg>
+        </div>
+      </div>
+    </div>
   );
 }
 
-function Level({ report }) {
+function Level({ report, pending, tab }) {
   const counts = detailCounts(report.answer_quality);
-  const level = report.recommended_level?.trim() || 'Needs further review';
+  const level = pending
+    ? 'Review pending'
+    : report.recommended_level?.trim() || 'Needs further review';
   return (
     <section className="report-level">
-      <h2 className="report-label">Recommended level</h2>
+      <h2 className="report-label">{pending ? 'Analysis status' : 'Recommended level'}</h2>
       <div className="level-graphic">
         <p
           className={
@@ -59,7 +52,7 @@ function Level({ report }) {
         >
           {level}
         </p>
-        <ReportMark />
+        <ReportMark tab={tab} />
       </div>
       {counts && (
         <div className="detail-count">
@@ -67,7 +60,7 @@ function Level({ report }) {
             <strong>
               {counts.detailed} of {counts.total}
             </strong>{' '}
-            {counts.total === 1 ? 'answer had' : 'answers had'} enough detail
+            {counts.total === 1 ? 'answer passed' : 'answers passed'} the detail check
           </p>
           {counts.total <= 10 && (
             <div aria-hidden="true">
@@ -135,11 +128,46 @@ function ScorePlot({ rows, active, onSelect }) {
   );
 }
 
-export default function ReportSummary({ report, rows, active, onSelect }) {
+function RetryAnalysis({ recovery, rows }) {
+  const reviewed = rows.filter((row) => row.score !== null && row.review?.feedback).length;
   return (
-    <div className="report-summary">
-      <Level report={report} />
-      <ScorePlot rows={rows} active={active} onSelect={onSelect} />
-    </div>
+    <section className="retry-panel">
+      <h2 className="heading">Finish your report</h2>
+      <p className="hint">
+        {reviewed
+          ? `${reviewed} of ${rows.length} reviews are complete.`
+          : 'The analysis ended before your answers were scored.'}{' '}
+        Your answers are saved, so you can retry without repeating the interview.
+      </p>
+      <button className="secondary" onClick={recovery.retry} disabled={recovery.analyzing}>
+        <RefreshCw className={recovery.analyzing ? 'busy' : ''} size={17} aria-hidden="true" />
+        {recovery.analyzing ? 'Reviewing answers…' : 'Retry analysis'}
+      </button>
+      <p role="status" className="sr-only">
+        {recovery.analyzing ? 'Reviewing saved answers' : ''}
+      </p>
+      {recovery.error && (
+        <p className="text-danger text-sm" role="alert">
+          {recovery.error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+export default function ReportSummary({ report, rows, tab, active, onSelect, recovery }) {
+  const partial = recovery && rows.some((row) => row.score !== null);
+  return (
+    <>
+      <div className="report-summary">
+        <Level report={report} pending={!!recovery} tab={tab} />
+        {recovery && !partial ? (
+          <RetryAnalysis recovery={recovery} rows={rows} />
+        ) : (
+          <ScorePlot rows={rows} active={active} onSelect={onSelect} />
+        )}
+      </div>
+      {partial && <RetryAnalysis recovery={recovery} rows={rows} />}
+    </>
   );
 }

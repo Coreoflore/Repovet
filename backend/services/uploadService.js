@@ -1,6 +1,9 @@
 import multer from 'multer';
-import pdfParse from 'pdf-parse';
-import mammoth from 'mammoth';
+import { Worker } from 'node:worker_threads';
+import { env } from '../config/env.js';
+import { gate } from './llm/concurrency.js';
+import { AppError, deadline, timeout } from '../utils/runtime.js';
+const parseSlot = gate(env.UPLOAD_MAX_CONCURRENCY, 0, env.UPLOAD_PARSE_TIMEOUT_MS);
 
 const allowedExtensions = new Set(['.pdf', '.docx']);
 
@@ -14,14 +17,14 @@ const resumeSectionPatterns = [
   /^(?:professional\s+)?certifications?(?:\s*:)?$/i,
   /^(?:selected\s+)?achievements?(?:\s*:)?$/i,
   /^(?:research|publications?|awards?|volunteer(?:ing)?)?(?:\s*:)?$/i,
-  /^(?:languages?|interests?|coursework)(?:\s*:)?$/i
+  /^(?:languages?|interests?|coursework)(?:\s*:)?$/i,
 ];
 
 const extractionFailureMessages = [
   /^No resume file was provided\./i,
   /^The document did not contain readable text\./i,
   /^The PDF did not contain readable text\./i,
-  /^We could not extract readable text from this file\./i
+  /^We could not extract readable text from this file\./i,
 ];
 
 const storage = multer.memoryStorage();
@@ -29,7 +32,8 @@ const storage = multer.memoryStorage();
 function fileFilter(_request, file, callback) {
   const extension = file.originalname.slice(file.originalname.lastIndexOf('.')).toLowerCase();
   const isPdf = extension === '.pdf' && file.mimetype === 'application/pdf';
-  const isDocx = extension === '.docx' &&
+  const isDocx =
+    extension === '.docx' &&
     (file.mimetype === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
       file.mimetype === 'application/octet-stream');
 
@@ -43,8 +47,8 @@ function fileFilter(_request, file, callback) {
 
 export const uploadResume = multer({
   storage,
-  limits: { fileSize: 10 * 1024 * 1024 },
-  fileFilter
+  limits: { fileSize: env.UPLOAD_MAX_BYTES, files: 1, fields: 0, parts: 2, fieldNameSize: 32 },
+  fileFilter,
 }).single('resume');
 
 function normalizeHeading(line) {
@@ -60,19 +64,25 @@ export function validateResumeText(value) {
   if (!text || extractionFailureMessages.some((pattern) => pattern.test(text))) {
     return {
       valid: false,
-      reason: 'We could not read a valid resume from this file. Please upload a PDF or DOCX containing your resume.'
+      reason:
+        'We could not read a valid resume from this file. Please upload a PDF or DOCX containing your resume.',
     };
   }
 
-  const words = text.match(/[A-Za-z][A-Za-z'’-]*/g) || [];
-  if (words.length < 30) {
+  const words = text.match(/[\p{L}][\p{L}\p{M}'’-]*/gu) || [];
+  if (text.length > env.MAX_RESUME_CHARACTERS)
+    return { valid: false, reason: 'Resume text is too long.' };
+  if (words.length < 25) {
     return {
       valid: false,
-      reason: 'This file is too short to be a resume. Please upload a complete PDF or DOCX resume.'
+      reason: 'This file is too short to be a resume. Please upload a complete PDF or DOCX resume.',
     };
   }
 
-  const rawLines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const rawLines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
   const lines = rawLines.map(normalizeHeading).filter(Boolean);
   const sections = new Set();
   for (const line of lines) {
@@ -82,47 +92,78 @@ export function validateResumeText(value) {
     });
   }
 
-  const hasEmail = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/i.test(text);
+  const hasEmail = /[\w.+-]{1,100}@[\w-]+(?:\.[\w-]+)+/i.test(text);
   const hasPhone = /(?:\+?\d[\d\s().-]{7,}\d)/.test(text);
-  const hasProfileLink = /(?:linkedin\.com|github\.com|portfolio|behance\.net|dribbble\.com)/i.test(text);
+  const hasProfileLink = /(?:linkedin\.com|github\.com|portfolio|behance\.net|dribbble\.com)/i.test(
+    text
+  );
   const hasContactSignal = hasEmail || hasPhone || hasProfileLink;
-  const hasDateSignal = /\b(?:19|20)\d{2}\b/.test(text) || /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{4}\b/i.test(text);
+  const hasDateSignal =
+    /\b(?:19|20)\d{2}\b/.test(text) ||
+    /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{4}\b/i.test(text);
   const hasBulletStructure = rawLines.filter((line) => /^[•*\-–—]/.test(line)).length >= 2;
   const hasProfessionalSection = [...sections].some((index) => [1, 2, 3, 5, 6, 7].includes(index));
-  const hasRoleSignal = /\b(?:engineer|developer|designer|scientist|analyst|manager|consultant|architect|administrator|director|intern|student|researcher|teacher|nurse|accountant|lawyer|devops|frontend|backend|full[- ]stack|product|project|platform|quality assurance)\b/i.test(text);
+  const hasRoleSignal =
+    /\b(?:engineer|developer|designer|scientist|analyst|manager|consultant|architect|administrator|director|intern|student|researcher|teacher|nurse|accountant|lawyer|devops|frontend|backend|full[- ]stack|product|project|platform|quality assurance)\b/i.test(
+      text
+    );
 
   if (
-    sections.size < 2 ||
-    !hasProfessionalSection ||
-    (!hasContactSignal && !hasRoleSignal) ||
-    (!hasDateSignal && !hasBulletStructure)
+    !(
+      sections.size >= 2 &&
+      hasProfessionalSection &&
+      (hasContactSignal || hasRoleSignal) &&
+      (hasDateSignal || hasBulletStructure)
+    ) &&
+    !(hasContactSignal && hasRoleSignal && hasDateSignal && hasBulletStructure)
   ) {
     return {
       valid: false,
-      reason: 'This file does not appear to be a resume. Please upload a PDF or DOCX containing sections such as experience, education, skills, or projects.'
+      reason:
+        'This file does not appear to be a resume. Please upload a PDF or DOCX containing sections such as experience, education, skills, or projects.',
     };
   }
 
   return { valid: true, reason: '' };
 }
 
-export async function extractResumeText(file) {
-  if (!file?.buffer) {
-    return 'No resume file was provided. Please upload a PDF or DOCX file, or paste plain text.';
-  }
-
-  const extension = file.originalname.slice(file.originalname.lastIndexOf('.')).toLowerCase();
-
-  try {
-    if (extension === '.docx') {
-      const result = await mammoth.extractRawText({ buffer: file.buffer });
-      return result.value.trim() || 'The document did not contain readable text. Please paste plain text instead.';
+export async function extractResumeText(file, signal) {
+  const invalid = () =>
+    new AppError(
+      400,
+      'INVALID_RESUME',
+      'Upload a readable PDF or DOCX resume with selectable text.'
+    );
+  if (!file?.buffer) throw invalid();
+  const docx = file.originalname.toLowerCase().endsWith('.docx');
+  if (
+    file.buffer.length < 5 ||
+    file.buffer.length > env.UPLOAD_MAX_BYTES ||
+    !(docx
+      ? file.buffer.readUInt32LE(0) === 0x04034b50
+      : file.buffer.subarray(0, 5).toString() === '%PDF-')
+  )
+    throw invalid();
+  return parseSlot(async () => {
+    const stop = deadline(env.UPLOAD_PARSE_TIMEOUT_MS, signal);
+    const worker = new Worker(new URL('./documentParser.js', import.meta.url), {
+      workerData: { buffer: file.buffer, docx, limit: env.MAX_RESUME_CHARACTERS },
+      resourceLimits: { maxOldGenerationSizeMb: 128 },
+      execArgv: [],
+      env: {},
+    });
+    let abort;
+    try {
+      return await new Promise((resolve, reject) => {
+        abort = () => reject(timeout());
+        stop.addEventListener('abort', abort, { once: true });
+        worker.once('message', (text) => (text?.trim() ? resolve(text.trim()) : reject(invalid())));
+        worker.once('error', () => reject(invalid()));
+        worker.once('exit', () => reject(invalid()));
+      });
+    } finally {
+      stop.removeEventListener('abort', abort);
+      await worker.terminate();
     }
-
-    const result = await pdfParse(file.buffer);
-    return result.text.trim() || 'The PDF did not contain readable text. Please paste plain text instead.';
-  } catch (error) {
-    console.warn(`Resume parsing failed: ${error.message}`);
-    return 'We could not extract readable text from this file. Please paste the resume as plain text instead.';
-  }
+  }, signal);
 }

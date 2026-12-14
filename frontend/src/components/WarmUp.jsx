@@ -1,12 +1,14 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, X, PencilLine, RotateCcw } from 'lucide-react';
 import { checkout } from '../checkout.js';
 import { useReducedMotion } from '../navigation.jsx';
 
+const AnswerEditor = lazy(() => import('./AnswerEditor.jsx'));
+const MarkdownRenderer = lazy(() => import('./MarkdownRenderer.jsx'));
+
 export default function WarmUp({ index, onChoose, onClose, onStart }) {
   const dialog = useRef(null);
   const result = useRef(null);
-  const input = useRef(null);
   const reduced = useReducedMotion();
   const [answers, setAnswers] = useState({});
   const [comparing, setComparing] = useState(false);
@@ -30,7 +32,7 @@ export default function WarmUp({ index, onChoose, onClose, onStart }) {
 
   function compare(event) {
     event.preventDefault();
-    if (!answer.trim()) return;
+    if (!answer.trim() || answer.length > 50000) return;
     setComparing(true);
   }
 
@@ -103,15 +105,22 @@ export default function WarmUp({ index, onChoose, onClose, onStart }) {
                   className="quiet"
                   onClick={() => {
                     setComparing(false);
-                    requestAnimationFrame(() => input.current?.focus());
+                    requestAnimationFrame(() =>
+                      (
+                        document.getElementById('practice-answer-source') ||
+                        document.getElementById('practice-answer')
+                      )?.focus()
+                    );
                   }}
                 >
                   <PencilLine size={16} /> Edit answer
                 </button>
               </div>
-              <p className="hint whitespace-pre-wrap max-h-32 overflow-auto" tabIndex={0}>
-                {answer}
-              </p>
+              <div className="hint max-h-48 overflow-auto" tabIndex={0}>
+                <Suspense fallback={answer}>
+                  <MarkdownRenderer text={answer} formatAnswer />
+                </Suspense>
+              </div>
               <section
                 className="comparison rule mt-6 pt-5 arrival"
                 ref={result}
@@ -148,25 +157,25 @@ export default function WarmUp({ index, onChoose, onClose, onStart }) {
             </div>
           ) : (
             <form className="mt-7" onSubmit={compare}>
-              <label className="label" htmlFor="practice-answer">
-                Your answer
-              </label>
-              <textarea
-                className="field min-h-36"
-                rows={5}
-                id="practice-answer"
-                ref={input}
-                aria-describedby="warm-question"
-                aria-required="true"
-                placeholder={question.hint}
-                value={answer}
-                maxLength={50000}
-                onChange={(e) => setAnswers({ ...answers, [current]: e.target.value })}
-                onKeyDown={(e) => {
-                  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !e.nativeEvent.isComposing)
-                    compare(e);
-                }}
-              />
+              {index !== null && (
+                <Suspense
+                  fallback={
+                    <div
+                      className="skeleton h-44"
+                      role="status"
+                      aria-label="Loading answer editor"
+                    />
+                  }
+                >
+                  <AnswerEditor
+                    id="practice-answer"
+                    description="warm-question"
+                    placeholder={question.hint}
+                    value={answer}
+                    onChange={(text) => setAnswers((old) => ({ ...old, [current]: text }))}
+                  />
+                </Suspense>
+              )}
               <div className="split mt-5">
                 <button
                   type="button"
@@ -175,7 +184,7 @@ export default function WarmUp({ index, onChoose, onClose, onStart }) {
                 >
                   {last ? 'First question' : 'Skip question'}
                 </button>
-                <button className="action" disabled={!answer.trim()}>
+                <button className="action" disabled={!answer.trim() || answer.length > 50000}>
                   Compare answer <ArrowRight size={18} />
                 </button>
               </div>

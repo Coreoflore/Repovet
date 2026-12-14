@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react';
+import Recovery from '../components/Recovery.jsx';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { PageLink as Link, usePageNavigate } from '../navigation.jsx';
-import { deleteSession, getSession } from '../services/api.js';
+import { deleteSession, getSession, requestReport } from '../services/api.js';
 import { Loading, Failure, Confirm } from '../components/Shell.jsx';
 import { sampleReport } from '../sampleReport.js';
-import { planKey } from '../reportData.js';
+import { needsReview, planKey } from '../reportData.js';
 import ReportView from '../components/ReportView.jsx';
 
-export default function ReportPage({ onDeleteFromHistory, history }) {
+export default function ReportPage({ onDeleteFromHistory, onReplaceReport, history }) {
   const { sessionId } = useParams();
   const navigate = usePageNavigate();
   const sample = sessionId === 'sample';
@@ -17,6 +18,15 @@ export default function ReportPage({ onDeleteFromHistory, history }) {
   const [confirm, setConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  const [analyzing, setAnalyzing] = useState(false);
+  const [retryError, setRetryError] = useState('');
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   useEffect(() => {
     if (sample) return;
     let active = true;
@@ -32,6 +42,35 @@ export default function ReportPage({ onDeleteFromHistory, history }) {
       active = false;
     };
   }, [sessionId, attempt, sample]);
+  async function retryAnalysis() {
+    if (sample || analyzing || !needsReview(session)) return;
+    setAnalyzing(true);
+    setRetryError('');
+    try {
+      const finalReport = await requestReport(sessionId);
+      if (!mounted.current) return;
+      if (needsReview({ questions: session.questions, finalReport })) {
+        setRetryError('The review is still incomplete. Your saved answers are unchanged.');
+        return;
+      }
+      if (
+        JSON.stringify(finalReport.next_steps) !== JSON.stringify(session.finalReport.next_steps)
+      ) {
+        try {
+          localStorage.removeItem(planKey(sessionId));
+        } catch {
+          // Storage can be unavailable in private browsing.
+        }
+      }
+      setSession({ ...session, finalReport, reportNeedsRetry: false });
+      onReplaceReport(sessionId, finalReport);
+    } catch {
+      if (mounted.current)
+        setRetryError('Analysis couldn’t finish. Your answers are saved. Try again in a moment.');
+    } finally {
+      if (mounted.current) setAnalyzing(false);
+    }
+  }
   async function remove() {
     setDeleting(true);
     setDeleteError('');
@@ -55,7 +94,9 @@ export default function ReportPage({ onDeleteFromHistory, history }) {
         title="Couldn’t open this report"
         message={error}
         retry={() => setAttempt((n) => n + 1)}
-      />
+      >
+        <Recovery />
+      </Failure>
     );
   if (!session) return <Loading>Opening report…</Loading>;
   if (!session.finalReport)
@@ -72,6 +113,12 @@ export default function ReportPage({ onDeleteFromHistory, history }) {
   return (
     <>
       <ReportView
+        key={needsReview(session) ? 'pending' : 'complete'}
+        recovery={
+          !sample && needsReview(session)
+            ? { retry: retryAnalysis, analyzing, error: retryError }
+            : null
+        }
         sample={sample}
         session={session}
         history={history}

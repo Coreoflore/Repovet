@@ -1,3 +1,4 @@
+import Recovery from '../components/Recovery.jsx';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { usePageNavigate } from '../navigation.jsx';
@@ -60,7 +61,12 @@ export default function InterviewPage({ onAddToHistory, onDeleteFromHistory }) {
     setSession(null);
     setAttempt((n) => n + 1);
   };
-  if (error) return <Failure title="Couldn’t load this interview" message={error} retry={retry} />;
+  if (error)
+    return (
+      <Failure title="Couldn’t load this interview" message={error} retry={retry}>
+        <Recovery />
+      </Failure>
+    );
   if (!session) return <Loading>Loading your interview…</Loading>;
   if (!session.questions?.length)
     return (
@@ -76,7 +82,11 @@ export default function InterviewPage({ onAddToHistory, onDeleteFromHistory }) {
       sessionId={sessionId}
       targetRole={session.targetRole}
       initialIndex={session.answeredCount || 0}
-      onAnswer={(id, text) => saveAnswer(sessionId, id, text)}
+      onAnswer={async (id, text) => {
+        const saved = await saveAnswer(sessionId, id, text);
+        if (saved.questions) setSession((prev) => ({ ...prev, questions: saved.questions }));
+        return saved;
+      }}
       onFinish={finish}
       onCancel={cancel}
     />

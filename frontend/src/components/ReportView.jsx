@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, ChevronDown, Printer, Trash2 } from 'lucide-react';
 import { useReducedMotion } from '../navigation.jsx';
 import { describeSession } from './SessionHistory.jsx';
-import { list, reviewRows } from '../reportData.js';
+import { reportEvidence, reviewRows } from '../reportData.js';
 import ReportSummary from './ReportSummary.jsx';
 import { Overview, Answers, Evidence } from './ReportSections.jsx';
 import './report.css';
@@ -16,6 +16,7 @@ export default function ReportView({
   onDelete,
   onSwitch,
   sample = false,
+  recovery,
 }) {
   const { finalReport: report, sessionId, targetRole } = session;
   const rows = useMemo(() => reviewRows(session), [session]);
@@ -24,7 +25,8 @@ export default function ReportView({
   const tabBar = useRef(null);
   const reduced = useReducedMotion();
   const entry = history.find((item) => item.sessionId === sessionId);
-  const counts = [null, rows.length, list(report.evidence).filter(Boolean).length];
+  const evidence = useMemo(() => reportEvidence(report, rows), [report, rows]);
+  const counts = [null, rows.length, evidence.length];
   useEffect(() => {
     document.getElementById('report-title')?.focus({ preventScroll: true });
   }, []);
@@ -100,6 +102,8 @@ export default function ReportView({
       <ReportSummary
         report={report}
         rows={rows}
+        recovery={recovery}
+        tab={tab}
         active={tab === 1 ? selected : null}
         onSelect={openReview}
       />
@@ -135,14 +139,26 @@ export default function ReportView({
           tabIndex={0}
         >
           <h2 className="print-title sr-only">{label}</h2>
-          {i === 0 && <Overview report={report} sessionId={sample ? null : sessionId} />}
+          {i === 0 && (
+            <Overview
+              report={report}
+              rows={rows}
+              onSelect={openReview}
+              incomplete={!!recovery && !rows.some((row) => row.score !== null)}
+              sessionId={sample ? null : sessionId}
+            />
+          )}
           {i === 1 && <Answers rows={rows} selected={selected} onSelect={setSelected} />}
-          {i === 2 && <Evidence report={report} />}
+          {i === 2 && <Evidence report={report} evidence={evidence} />}
         </section>
       ))}
       {!sample && (
         <div className="report-danger rule">
-          <button className="quiet hover:!text-danger" onClick={onDelete}>
+          <button
+            className="quiet hover:!text-danger"
+            disabled={recovery?.analyzing}
+            onClick={onDelete}
+          >
             <Trash2 size={16} /> Delete session data
           </button>
         </div>

@@ -1,5 +1,6 @@
+import PracticeProgress from './PracticeProgress.jsx';
 import { ArrowUpRight, ArrowUp } from 'lucide-react';
-import { detailCounts, reviewRows } from '../reportData.js';
+import { detailCounts, needsReview, reviewRows } from '../reportData.js';
 import { useLocation } from 'react-router-dom';
 import { PageLink } from '../navigation.jsx';
 
@@ -90,6 +91,7 @@ export default function SessionHistory({ items, onOpen, onStart }) {
           <p className="hint mb-7">
             Up to six recent sessions from this browser. Open a session to review your answers.
           </p>
+          <PracticeProgress items={items} />
           <ul className="history-list">
             {items.map((item, i) => {
               return (
@@ -105,7 +107,9 @@ export default function SessionHistory({ items, onOpen, onStart }) {
                         {item.targetRole || 'Interview'}
                       </span>
                       <span className="hint [overflow-wrap:anywhere]">
-                        {item.report?.recommended_level || 'View feedback'}
+                        {(item.incomplete ?? needsReview({ finalReport: item.report }))
+                          ? 'Review incomplete'
+                          : item.report?.recommended_level || 'View feedback'}
                       </span>
                     </span>
                     <Snapshot report={item.report} />

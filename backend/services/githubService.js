@@ -1,237 +1,171 @@
-const GITHUB_API = 'https://api.github.com';
+import { env } from '../config/env.js';
+import { AppError, deadline, timeout } from '../utils/runtime.js';
+import { gate } from './llm/concurrency.js';
+import { cached, remember } from './githubCache.js';
+import { minimize } from '../utils/redact.js';
 
-const MAX_TREE_ENTRIES = 500;
-const MAX_KEY_FILE_SIZE = 4000;
-const MAX_TOTAL_KEY_FILES_SIZE = 16000;
-
-/**
- * File patterns to automatically fetch for code-level verification.
- * These reveal the real tech stack, dependencies, and architecture.
- */
-const KEY_FILE_PATTERNS = [
-  // Dependency manifests
-  'package.json', 'requirements.txt', 'Pipfile', 'go.mod', 'Cargo.toml',
-  'pom.xml', 'build.gradle', 'Gemfile', 'composer.json', 'pubspec.yaml',
-  // Infrastructure & config
-  'docker-compose.yml', 'docker-compose.yaml', 'Dockerfile',
-  '.env.example', 'vercel.json', 'netlify.toml',
-  // Common entry points (matched by basename)
-  'server.js', 'server.ts', 'app.js', 'app.ts', 'app.py',
-  'index.js', 'index.ts', 'main.js', 'main.ts', 'main.py', 'main.go',
-  'manage.py', 'wsgi.py',
-];
-
-/**
- * Extended entry-point patterns matched by path suffix for files
- * nested inside common source directories.
- */
-const ENTRY_POINT_SUFFIXES = [
-  'src/index.js', 'src/index.ts', 'src/index.tsx',
-  'src/main.js', 'src/main.ts', 'src/main.tsx',
-  'src/app.js', 'src/app.ts', 'src/app.tsx',
-  'src/App.js', 'src/App.ts', 'src/App.tsx', 'src/App.jsx',
-  'backend/server.js', 'backend/app.js', 'backend/index.js',
-  'api/index.js', 'api/index.ts',
-  'cmd/main.go', 'cmd/server.go',
-];
-
-function parseRepositoryUrl(repoUrl) {
+const admit = gate(env.GITHUB_MAX_CONCURRENCY, 30, env.GITHUB_TIMEOUT_MS);
+const api = 'https://api.github.com';
+export function parseRepositoryUrl(value) {
   try {
-    const url = new URL(repoUrl);
-    if (url.hostname.toLowerCase() !== 'github.com') return null;
-
-    const [owner, repoWithSuffix] = url.pathname.split('/').filter(Boolean);
-    const repo = repoWithSuffix?.replace(/\.git$/, '');
-    if (!owner || !repo) return null;
-
-    return { owner, repo };
+    const url = new URL(value);
+    const parts = url.pathname.match(/^\/([a-z0-9-]{1,39})\/([\w.-]{1,100})\/?$/i);
+    if (
+      !parts ||
+      !['https:', 'http:'].includes(url.protocol) ||
+      url.hostname !== 'github.com' ||
+      url.username ||
+      url.password ||
+      url.port
+    )
+      return null;
+    const repo = parts[2].replace(/\.git$/i, '');
+    if (!repo || /^\.+$/.test(repo)) return null;
+    return 'https://github.com/' + parts[1] + '/' + repo;
   } catch {
     return null;
   }
 }
-
-async function githubFetch(path, headers) {
-  const response = await fetch(`${GITHUB_API}${path}`, { headers });
-  const body = await response.json().catch(() => ({}));
-
-  if (!response.ok) {
-    const message = body.message || `GitHub returned HTTP ${response.status}`;
-    const error = new Error(message);
-    error.status = response.status;
-    throw error;
+async function readBody(response, max) {
+  if (Number(response.headers.get('content-length')) > max) {
+    await response.body?.cancel();
+    throw Error('Size limit');
   }
-
-  return body;
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of response.body || []) {
+    bytes += chunk.length;
+    if (bytes > max) throw Error('Size limit');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString('utf8');
 }
-
-async function optionalGithubFetch(path, headers, fallback) {
-  try {
-    return await githubFetch(path, headers);
-  } catch {
-    return fallback;
-  }
-}
-
-/**
- * Fetch the full recursive file tree for a repository.
- * Returns an array of file path strings, capped at MAX_TREE_ENTRIES.
- */
-async function fetchFileTree(basePath, defaultBranch, headers) {
-  try {
-    const treePath = `${basePath}/git/trees/${encodeURIComponent(defaultBranch)}?recursive=1`;
-    const treeData = await githubFetch(treePath, headers);
-    
-    if (!Array.isArray(treeData.tree)) return [];
-
-    return treeData.tree
-      .filter(entry => entry.type === 'blob')
-      .slice(0, MAX_TREE_ENTRIES)
-      .map(entry => entry.path);
-  } catch {
-    return [];
-  }
-}
-
-/**
- * Determine which files from the tree are worth fetching for code verification.
- * Matches against known dependency manifests, config files, and entry points.
- */
-function selectKeyFiles(fileTree) {
-  const selected = new Set();
-
-  for (const filePath of fileTree) {
-    const basename = filePath.split('/').pop().toLowerCase();
-    const pathLower = filePath.toLowerCase();
-
-    // Match exact basenames (e.g. package.json at any depth)
-    if (KEY_FILE_PATTERNS.some(pattern => basename === pattern.toLowerCase())) {
-      selected.add(filePath);
-    }
-
-    // Match known entry-point path suffixes
-    if (ENTRY_POINT_SUFFIXES.some(suffix => pathLower.endsWith(suffix.toLowerCase()))) {
-      selected.add(filePath);
-    }
-  }
-
-  return [...selected];
-}
-
-/**
- * Fetch the raw contents of specific files from the repository.
- * Respects per-file and total size caps.
- */
-async function fetchKeyFileContents(basePath, filePaths, headers) {
-  const keyFiles = {};
-  let totalSize = 0;
-
-  const rawHeaders = { ...headers, Accept: 'application/vnd.github.raw+json' };
-
-  for (const filePath of filePaths) {
-    if (totalSize >= MAX_TOTAL_KEY_FILES_SIZE) break;
-
-    try {
-      const response = await fetch(
-        `${GITHUB_API}${basePath}/contents/${encodeURIComponent(filePath)}`,
-        { headers: rawHeaders }
-      );
-      if (!response.ok) continue;
-
-      const text = await response.text();
-      const clipped = text.slice(0, MAX_KEY_FILE_SIZE);
-      if (totalSize + clipped.length > MAX_TOTAL_KEY_FILES_SIZE) break;
-
-      keyFiles[filePath] = clipped;
-      totalSize += clipped.length;
-    } catch {
-      continue;
-    }
-  }
-
-  return keyFiles;
-}
-
-export async function fetchRepoMetadata(repoUrl) {
-  if (!repoUrl?.trim()) {
-    return { repository: null, languages: {}, readme: '', fileTree: [], keyFiles: {} };
-  }
-
-  const parsed = parseRepositoryUrl(repoUrl.trim());
-  if (!parsed) {
-    return { error: 'Enter a valid public GitHub repository URL.' };
-  }
-
-  const headers = {
-    Accept: 'application/vnd.github+json',
-    'User-Agent': 'repovet'
-  };
-
-  if (process.env.GITHUB_TOKEN) {
-    headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-  }
-
-  try {
-    const basePath = `/repos/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repo)}`;
-    const [repository, languages, readmeResponse, commits, contributors] = await Promise.all([
-      githubFetch(basePath, headers),
-      githubFetch(`${basePath}/languages`, headers),
-      fetch(`${GITHUB_API}${basePath}/readme`, {
-        headers: { ...headers, Accept: 'application/vnd.github.raw+json' }
-      }).then(async (response) => {
-        if (!response.ok) return '';
-        return response.text();
-      }),
-      optionalGithubFetch(`${basePath}/commits?per_page=10`, headers, []),
-      optionalGithubFetch(`${basePath}/contributors?per_page=10`, headers, [])
-    ]);
-
-    // Fetch the full file tree using the repo's default branch
-    const defaultBranch = repository.default_branch || 'main';
-    const fileTree = await fetchFileTree(basePath, defaultBranch, headers);
-
-    // Identify and fetch key source files for code-level verification
-    const keyFilePaths = selectKeyFiles(fileTree);
-    const keyFiles = keyFilePaths.length > 0
-      ? await fetchKeyFileContents(basePath, keyFilePaths, headers)
-      : {};
-
-    return {
-      repository: {
-        name: repository.name,
-        fullName: repository.full_name,
-        description: repository.description,
-        htmlUrl: repository.html_url,
-        stars: repository.stargazers_count,
-        forks: repository.forks_count,
-        openIssues: repository.open_issues_count,
-        defaultBranch: repository.default_branch,
-        topics: repository.topics || []
-      },
-      languages,
-      readme: readmeResponse.slice(0, 24000),
-      fileTree,
-      keyFiles,
-      evidence: {
-        submitted_url: repoUrl.trim(),
-        hosted_on_github: true,
-        repository_metadata_loaded: true,
-        readme_available: Boolean(readmeResponse.trim()),
-        recent_commit_count: Array.isArray(commits) ? commits.length : 0,
-        contributor_count: Array.isArray(contributors) ? contributors.length : 0,
-        file_count: fileTree.length,
-        key_files_inspected: Object.keys(keyFiles)
-      }
+async function github(path, signal, raw = false, max = 200000) {
+  return admit(async () => {
+    const headers = {
+      'User-Agent': 'Repovet',
+      Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json',
     };
+    if (process.env.GITHUB_TOKEN) headers.Authorization = 'Bearer ' + process.env.GITHUB_TOKEN;
+    const response = await fetch(api + path, {
+      headers,
+      redirect: 'error',
+      signal: deadline(env.GITHUB_TIMEOUT_MS, signal),
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw Object.assign(Error('GitHub request failed'), { status: response.status });
+    }
+    const text = await readBody(response, max);
+    return raw ? text : JSON.parse(text);
+  }, signal);
+}
+const excluded =
+  /(^|\/)(?:node_modules|dist|out|build|target|coverage|vendor|venv|__pycache__|generated|\.git|\.next|\.env[^/]*)(?:\/|$)|(?:\.lock|lock\.json|lock\.yaml|\.min\.\w+|\.map|\.pem|\.key)$/i;
+const source = /\.(?:js|jsx|ts|tsx|py|go|java|rs|php|cpp|cs|c|kt|rb|swift|dart|vue|sql)$/i;
+function rank(path) {
+  const file = path.split('/').pop();
+  if (
+    /^(?:package\.json|requirements\.txt|go\.mod|Cargo\.toml|pom\.xml|pyproject\.toml|build\.gradle|composer\.json|pubspec\.yaml|Gemfile)$/i.test(
+      file
+    )
+  )
+    return 0;
+  if (/^(?:server|app|main|index|manage)\./i.test(file)) return 1;
+  return /\b(?:routes?|services?|controllers?|models?|tests?)\//i.test(path) ? 2 : 3;
+}
+export function selectFiles(tree) {
+  return tree
+    .filter(
+      (f) =>
+        f.type === 'blob' &&
+        f.mode !== '120000' &&
+        f.size <= 120000 &&
+        f.path.length <= 220 &&
+        !excluded.test(f.path) &&
+        (source.test(f.path) || rank(f.path) === 0)
+    )
+    .sort((a, b) => rank(a.path) - rank(b.path) || a.path.length - b.path.length);
+}
+export async function fetchRepoMetadata(value, parent) {
+  const url = parseRepositoryUrl(value);
+  if (!url) throw new AppError(400, 'REPO_URL', 'Enter a valid public GitHub repository URL.');
+  const path = '/repos' + new URL(url).pathname;
+  const signal = deadline(env.GITHUB_TOTAL_TIMEOUT_MS, parent);
+  try {
+    const repo = await github(path, signal);
+    if (
+      repo.private !== false ||
+      (repo.visibility && repo.visibility !== 'public') ||
+      !repo.full_name ||
+      repo.full_name.toLowerCase() !== path.slice(7).toLowerCase()
+    )
+      throw new AppError(400, 'REPO_PRIVATE', 'Choose a public repository.');
+    const key = repo.full_name + ':' + repo.pushed_at;
+    const hit = cached(key);
+    if (hit) return hit;
+    const partial = [];
+    async function optional(label, resource, raw = false, max) {
+      try {
+        return await github(path + resource, signal, raw, max);
+      } catch (e) {
+        if (signal.aborted) throw timeout();
+        if ([401, 403, 429].includes(e.status)) throw e;
+        partial.push(label);
+        return raw ? '' : {};
+      }
+    }
+    const languages = await optional('languages', '/languages');
+    const branch = encodeURIComponent(repo.default_branch || 'main');
+    const tree = await optional('tree', '/git/trees/' + branch + '?recursive=1', false, 2_000_000);
+    const files = selectFiles(Array.isArray(tree.tree) ? tree.tree : []);
+    const readme = minimize((await optional('readme', '/readme', true, 160000)).slice(0, 16000));
+    let remaining = 16000;
+    const keyFiles = {};
+    for (const file of files.slice(0, 7)) {
+      if (!remaining) break;
+      const resource =
+        '/contents/' +
+        file.path.split('/').map(encodeURIComponent).join('/') +
+        '?ref=' +
+        encodeURIComponent(tree.sha || repo.default_branch || 'main');
+      const content = await optional('source', resource, true, 120000);
+      if (!content || /[\x00\uFFFD]/.test(content)) continue;
+      const text = minimize(content.slice(0, Math.min(4000, remaining)));
+      keyFiles[file.path] = text;
+      remaining -= text.length;
+    }
+    const data = {
+      repository: {
+        name: repo.name,
+        fullName: repo.full_name,
+        description: minimize(repo.description).slice(0, 500),
+        defaultBranch: repo.default_branch,
+        htmlUrl: url,
+      },
+      fileTree: files.slice(0, 150).map((f) => f.path),
+      languages,
+      keyFiles,
+      readme,
+      coverage: {
+        partial: [...new Set(partial)],
+        empty: repo.size === 0,
+        truncated: !!tree.truncated || files.length > 150,
+        inspected: Object.keys(keyFiles).length,
+      },
+      evidence: { hosted_on_github: true, submitted_url: url, repository_metadata_loaded: true },
+    };
+    if (!partial.length && repo.pushed_at) remember(key, data);
+    return data;
   } catch (error) {
-    if (error.status === 401 || error.status === 403) {
-      return { error: 'GitHub rejected the request. Check the token or API rate limit.' };
-    }
-
-    if (error.status === 404) {
-      return { error: 'Repository not found or it is private.' };
-    }
-
-    return { error: `GitHub lookup failed: ${error.message}` };
+    if (error instanceof AppError) throw error;
+    if (signal.aborted || error.name === 'TimeoutError') throw timeout();
+    if (error.status === 404)
+      throw new AppError(400, 'REPO_MISSING', 'Repository not found or private.');
+    throw new AppError(
+      503,
+      'REPO_UNAVAILABLE',
+      'GitHub is unavailable. Try again or continue without the repository.'
+    );
   }
 }
-

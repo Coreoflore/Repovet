@@ -10,7 +10,7 @@ import {
   MessageSquareText,
   ScanLine,
 } from 'lucide-react';
-import MarkdownRenderer from './MarkdownRenderer.jsx';
+import MarkdownRenderer, { QuoteContent } from './MarkdownRenderer.jsx';
 import { list, planKey } from '../reportData.js';
 
 function Findings({ title, items, improve = false }) {
@@ -35,7 +35,7 @@ function Findings({ title, items, improve = false }) {
         <p className="hint">
           {improve
             ? 'No additional gaps were listed.'
-            : 'There wasn’t enough detail to identify a strength.'}
+            : 'No strengths were listed for this interview.'}
         </p>
       )}
     </section>
@@ -119,7 +119,21 @@ function PracticePlan({ steps, sessionId }) {
   );
 }
 
-export function Overview({ report, sessionId }) {
+export function Overview({ report, rows, onSelect, incomplete, sessionId }) {
+  if (incomplete)
+    return (
+      <section className="saved-answers">
+        <h3 className="heading">Saved answers</h3>
+        <p className="hint mt-2 mb-5">You can read each response while you wait for feedback.</p>
+        {rows.map((row, i) => (
+          <button key={row.index} onClick={() => onSelect(i)}>
+            <span className="report-label text-acid">Q{row.index + 1}</span>
+            <span>{row.question?.text || 'Read answer'}</span>
+            <ArrowRight size={17} aria-hidden="true" />
+          </button>
+        ))}
+      </section>
+    );
   return (
     <div className="report-columns">
       <div>
@@ -132,9 +146,78 @@ export function Overview({ report, sessionId }) {
 }
 
 function Quote({ text }) {
-  return text ? <blockquote className="report-quote">“{text}”</blockquote> : null;
+  return text ? (
+    <blockquote className="report-quote">
+      “<QuoteContent text={text} />”
+    </blockquote>
+  ) : null;
 }
 
+function SubmittedAnswer({ answer }) {
+  const [original, setOriginal] = useState(false);
+  return (
+    <>
+      <div className="answer-subhead">
+        <h4 className="font-semibold">Your answer</h4>
+        {answer && (
+          <button
+            className="quiet"
+            type="button"
+            aria-pressed={original}
+            onClick={() => setOriginal((previous) => !previous)}
+          >
+            {original ? 'Show formatted' : 'Show original'}
+          </button>
+        )}
+      </div>
+      {answer ? (
+        <div className="submitted-answer">
+          {original && <div className="original-answer">{answer}</div>}
+          <div className={original ? 'print-formatted' : ''}>
+            <MarkdownRenderer text={answer} formatAnswer />
+          </div>
+        </div>
+      ) : (
+        <p className="hint">Your response isn’t available in this report.</p>
+      )}
+    </>
+  );
+}
+
+const criteria = [
+  ['correctness', 'Technical accuracy', 40],
+  ['relevance', 'Relevance', 30],
+  ['reasoning', 'Reasoning', 20],
+  ['validation', 'Testing and examples', 10],
+];
+function ScoreBreakdown({ points, score }) {
+  if (
+    !points ||
+    !criteria.every(
+      ([key, , max]) => Number.isInteger(points[key]) && points[key] >= 0 && points[key] <= max
+    ) ||
+    criteria.reduce((sum, [key]) => sum + points[key], 0) !== score
+  )
+    return null;
+  return (
+    <dl className="score-parts" aria-label="How your score adds up">
+      {criteria.map(([key, name, max]) => (
+        <div key={key}>
+          <dt>{name}</dt>
+          <dd>
+            <span aria-hidden="true">
+              <i style={{ width: (points[key] / max) * 100 + '%' }} />
+            </span>
+            <b>
+              {points[key]}
+              <span> / {max}</span>
+            </b>
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 function Answer({ row }) {
   const { index, question, score, answer, review } = row;
   return (
@@ -147,12 +230,7 @@ function Answer({ row }) {
           </h3>
           {question?.text && <MarkdownRenderer text={question.text} className="heading mt-3" />}
         </div>
-        <h4 className="font-semibold mt-6 mb-3">Your answer</h4>
-        {answer ? (
-          <MarkdownRenderer text={answer} className="text-secondary" />
-        ) : (
-          <p className="hint">Your response isn’t available in this report.</p>
-        )}
+        <SubmittedAnswer answer={answer} />
       </div>
       <section className="answer-feedback">
         <div className="split mb-4">
@@ -165,9 +243,10 @@ function Answer({ row }) {
             <span className="hint">Not scored</span>
           )}
         </div>
-        {review ? (
+        {review?.feedback ? (
           <>
-            <MarkdownRenderer text={review.feedback} />
+            <ScoreBreakdown points={review.breakdown} score={score} />
+            <MarkdownRenderer text={review.feedback} formatAnswer />
             <Quote text={review.evidence_quote} />
             {list(review.strengths).length > 0 && (
               <Findings title="What worked" items={review.strengths} />
@@ -177,7 +256,7 @@ function Answer({ row }) {
             )}
           </>
         ) : (
-          <p className="hint">No individual feedback was included for this question.</p>
+          <p className="hint">Feedback is pending. Select Retry analysis to finish this review.</p>
         )}
       </section>
     </div>
@@ -238,9 +317,8 @@ const sources = {
   github: ['GitHub', GitBranch],
 };
 
-export function Evidence({ report }) {
+export function Evidence({ report, evidence }) {
   const project = report.undefended_project;
-  const evidence = list(report.evidence).filter(Boolean);
   return (
     <>
       {project?.name && project.name !== 'No project identified' && (

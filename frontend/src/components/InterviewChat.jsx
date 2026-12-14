@@ -1,15 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import AnswerEditor from './AnswerEditor.jsx';
 import MarkdownRenderer from './MarkdownRenderer.jsx';
-import {
-  ArrowRight,
-  Check,
-  Volume2,
-  Square,
-  LoaderCircle,
-  Eye,
-  PencilLine,
-  RotateCcw,
-} from 'lucide-react';
+import { ArrowRight, Check, Volume2, Square, LoaderCircle, RotateCcw } from 'lucide-react';
 import { Confirm, Milestone } from './Shell.jsx';
 
 function draftKey(sessionId, questionIndex) {
@@ -145,7 +137,6 @@ export default function InterviewChat({
 }) {
   const [index, setIndex] = useState(initialIndex);
   const [answer, setAnswer] = useState(() => readDraft(sessionId, initialIndex));
-  const [preview, setPreview] = useState(false);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [draft, setDraft] = useState('');
@@ -194,27 +185,33 @@ export default function InterviewChat({
   }
   async function submit(e) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || answer.length > 50000) return;
     if (!answer.trim()) {
       setError('Write an answer before continuing.');
-      document.getElementById('answer')?.focus();
+      (document.getElementById('answer-source') || document.getElementById('answer'))?.focus();
       return;
     }
     setError('');
     setBusy('saving');
+    let next = index + 1;
     try {
-      await onAnswer(String(index), answer.trim());
+      const saved = await onAnswer(String(index), answer.trim());
+      if (
+        Number.isInteger(saved?.nextQuestionIndex) &&
+        saved.nextQuestionIndex > index &&
+        saved.nextQuestionIndex <= total
+      )
+        next = saved.nextQuestionIndex;
     } catch (e) {
       setError(e.message);
       setBusy('');
       return;
     }
     removeDraft(sessionId, index);
-    setPreview(false);
     setDraft('');
-    setAnswer(readDraft(sessionId, index + 1));
-    setIndex(index + 1);
-    if (last) await finish();
+    setAnswer(readDraft(sessionId, next));
+    setIndex(next);
+    if (next === total) await finish();
     else setBusy('');
   }
   async function discard() {
@@ -291,49 +288,19 @@ export default function InterviewChat({
             )}
           </div>
           <form className="mt-8" onSubmit={submit}>
-            <div className="split mb-2">
-              <label className="font-medium" htmlFor="answer">
-                Your answer
-              </label>
-              <button
-                type="button"
-                className="quiet"
-                aria-pressed={preview}
-                disabled={!answer.trim() || !!busy}
-                onClick={() => setPreview(!preview)}
-              >
-                {preview ? <PencilLine size={16} /> : <Eye size={16} />}
-                {preview ? 'Edit answer' : 'Preview Markdown'}
-              </button>
-            </div>
-            <textarea
+            <AnswerEditor
+              key={index}
               id="answer"
-              aria-required="true"
-              className="field resize-y leading-7 min-h-44"
-              rows={6}
-              hidden={preview}
               value={answer}
               disabled={!!busy}
-              maxLength={50000}
-              aria-describedby="draft-status"
-              aria-invalid={!!error && !answer.trim()}
+              invalid={(!!error && !answer.trim()) || answer.length > 50000}
+              description="draft-status"
               placeholder="Explain your approach, the trade-offs and what happened."
-              onChange={(e) => {
-                setAnswer(e.target.value);
+              onChange={(text) => {
+                setAnswer(text);
                 setError('');
               }}
-              onKeyDown={(e) => {
-                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  e.currentTarget.form.requestSubmit();
-                }
-              }}
             />
-            {preview && (
-              <div className="min-h-44 border border-line p-4 rounded-md arrival">
-                <MarkdownRenderer text={answer} />
-              </div>
-            )}
             <div className="split mt-2 text-sm text-secondary" id="draft-status">
               <span className="flex gap-1.5 items-center" role="status">
                 {draft.startsWith('Draft saved') && <Check size={15} />}
@@ -348,7 +315,11 @@ export default function InterviewChat({
             )}
             <div className="mt-6 flex flex-wrap items-center justify-end gap-5">
               <span className="text-sm text-secondary hidden sm:inline">Ctrl / ⌘ + Enter</span>
-              <button className="action w-full sm:w-auto" disabled={!!busy} type="submit">
+              <button
+                className="action w-full sm:w-auto"
+                disabled={!!busy || answer.length > 50000}
+                type="submit"
+              >
                 {busy === 'saving' ? 'Saving answer…' : last ? 'Finish interview' : 'Submit answer'}
                 {busy === 'saving' ? (
                   <LoaderCircle size={18} className="busy" />

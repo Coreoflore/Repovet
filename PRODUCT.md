@@ -22,7 +22,7 @@ Repovet builds a practice interview for a target role from the candidate's resum
 
 1. Choose a readable PDF or DOCX resume up to 10 MB. Enter or select a target role, optionally add up to five public GitHub repository links, and choose 3–10 questions. The default is six.
 2. Upload the resume for extraction. Review the text or replace the file before confirming session creation. The preview shows up to 5,000 characters. The full extracted text goes into the session request.
-3. Read or listen to one question at a time. Write an answer, including code when useful. Submit each answer to advance. An existing session URL can reopen the interview at the saved answer count.
+3. Read or listen to one question at a time. Write in rich text or Markdown. Preview the answer, then submit it to advance. The same browser can reopen a session URL at the first unanswered question. Optional adaptive follow-ups use existing question slots.
 4. Review the recommendation, strengths, gaps, next steps, individual answers and supporting evidence. Select a score to see the question, response and feedback together. Check off practice steps, print all sections, reopen recent reports, start another session or delete session data.
 5. Contact the team by form or follow the community link.
 
@@ -34,12 +34,14 @@ The sample report at `/report/sample` uses a fictional checkout interview. It ne
 
 ## Capabilities and Constraints
 
-- Keep the React, Vite and Tailwind frontend. Preserve the existing routes, session flow, payloads and API helpers in `frontend/src/services/api.js`. Leave `backend/` unchanged.
+- Keep the React, Vite and Tailwind frontend. Preserve the existing routes, session flow, payloads and API helpers in `frontend/src/services/api.js`.
 - Keep `/` for setup and recent reports with `/#setup` and `/#reports` linking to their respective sections, `/interview/:sessionId` for practice, `/report/:sessionId` for results and `/contact` for messages. Preserve the missing-page fallback.
 - Support custom roles as well as the role suggestions. GitHub is optional. Do not imply that a repository was inspected in a resume-only session or that every source file is read.
 - Preserve Markdown, code preview, browser speech controls where supported, question progress, per-question drafts, resume review, exit confirmation and the completed-session redirect.
+- The warm-up and interviews share one editor. Drafts and submissions use Markdown strings. The preview and report can add structure to plain answers for reading. Keep the original available for comparison and preserve the submitted text for scoring and quotations.
 - The upload endpoint extracts text in memory. Creating a session stores resume text on the server. The browser can cache drafts and the six most recent report entries. Reopening a report fetches the session. Explain deletion scope and only report a successful save or deletion when confirmed.
-- The report contains a recommended level, counts of substantive and answered responses, and individual answer scores out of 100. Keep those meanings distinct. There is no overall readiness score, placement probability or hiring decision.
+- An incomplete analysis must never count against the candidate. Validate one scored review per answer before completing a session. For an older incomplete report, show saved responses and offer a retry. Preserve the previous report until regeneration succeeds.
+- The report contains a recommended level, counts of substantive and answered responses, and individual answer scores out of 100. New reviews break scores down by technical accuracy, relevance, reasoning, and testing and examples. The recent-session chart compares how many answers included detail. Keep those meanings distinct. There is no overall readiness score, placement probability or hiring decision.
 - Keep both candidate feedback and evidence review. Preserve source labels and quotes when available. Treat missing evidence as a limitation of this session.
 
 ## Brand Commitments
@@ -49,7 +51,7 @@ Use the Repovet name and credit Team Cadence. Write like an engineer helping a j
 ## Evidence on Hand
 
 - `README.md` describes the intended practice loop. For input limits and report fields, the current form, routes and normalized report are authoritative.
-- `frontend/src/components/OnboardingForm.jsx`, `InterviewChat.jsx`, `ReportView.jsx` and `SessionHistory.jsx` show the user flows. `backend/routes/api.js` and `backend/services/aiService.js` define session and report data.
+- `frontend/src/components/OnboardingForm.jsx`, `InterviewChat.jsx`, `ReportView.jsx` and `SessionHistory.jsx` show the user flows. `backend/routes/api.js`, `backend/services/sessionService.js` and `backend/services/llm/schemas.js` define the session and report contracts.
 - `frontend/public/favicon.jpg` and `frontend/public/og-image.jpg` are the existing brand assets. Label any illustrative question or answer as an example. The landing mockup is not measured user data.
 
 ## Product Principles

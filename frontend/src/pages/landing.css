@@ -506,3 +506,112 @@
     column-gap: 10px;
   }
 }
+
+.adaptive-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  padding-block: 1.25rem;
+  margin-top: 1.4rem;
+  border-block: 1px solid var(--line);
+  cursor: pointer;
+}
+.adaptive-choice input {
+  width: 20px;
+  height: 20px;
+  margin-top: 0.15rem;
+  accent-color: var(--acid);
+  flex: none;
+}
+.adaptive-choice strong {
+  font-weight: 550;
+}
+.setup-track {
+  display: flex;
+  gap: 7px;
+  max-width: 42rem;
+  margin-inline: auto;
+}
+.setup-track li {
+  flex: 1;
+  border-top: 3px solid var(--line);
+  padding-top: 0.75rem;
+  font-size: clamp(0.75rem, 2vw, 0.875rem);
+  color: var(--secondary);
+}
+.setup-track span {
+  display: flex;
+  align-items: center;
+  height: 1.2rem;
+  font:
+    500 0.75rem 'IBM Plex Mono',
+    monospace;
+  margin-bottom: 0.3rem;
+}
+.setup-track li:is([data-done='true'], [aria-current]) {
+  border-color: var(--acid);
+}
+.setup-track li[aria-current] {
+  color: var(--acid);
+}
+.practice-trend {
+  display: flex;
+  gap: 1.4rem;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding: 1.65rem 0;
+}
+.practice-trend p {
+  max-width: 22rem;
+}
+.practice-trend ol {
+  display: flex;
+  gap: clamp(0.5rem, 1.5vw, 1rem);
+  min-width: 14rem;
+  justify-content: flex-end;
+}
+.practice-trend li {
+  width: 2.4rem;
+  text-align: center;
+  color: var(--secondary);
+  font:
+    500 0.75rem 'IBM Plex Mono',
+    monospace;
+}
+.practice-trend li > div {
+  display: flex;
+  align-items: flex-end;
+  height: 55px;
+  background: var(--field);
+  margin-bottom: 0.4rem;
+}
+.practice-trend i {
+  display: block;
+  width: 100%;
+  background: repeating-linear-gradient(to top, var(--secondary) 0 3px, transparent 3px 5px);
+}
+.practice-trend li:last-child {
+  color: var(--acid);
+}
+.practice-trend li:last-child i {
+  background: var(--acid);
+}
+@media (max-width: 600px) {
+  .practice-trend {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .practice-trend ol {
+    min-width: 0;
+    justify-content: flex-start;
+  }
+  .practice-trend li {
+    width: min(15%, 3rem);
+  }
+  .setup-track {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+}

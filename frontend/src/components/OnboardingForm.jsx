@@ -1,5 +1,6 @@
 import { useState, useLayoutEffect, useRef } from 'react';
-import { createSession, uploadResume } from '../services/api.js';
+import SetupProgress, { readJob, rememberJob } from './SetupProgress.jsx';
+import { beginSetup, uploadResume } from '../services/api.js';
 
 import {
   CirclePlay,
@@ -16,7 +17,7 @@ import {
   GitBranch,
   LoaderCircle,
 } from 'lucide-react';
-import { Milestone } from './Shell.jsx';
+
 import { PageLink, changeStep } from '../navigation.jsx';
 
 const roles = [
@@ -184,7 +185,14 @@ export default function OnboardingForm({ onSessionReady, onWarmUp }) {
   const [questionCount, setCount] = useState(6);
   const [parsed, setParsed] = useState('');
   const [errors, setErrors] = useState({});
-  const [status, setStatus] = useState('edit');
+  const [job, setJob] = useState(readJob);
+  const [status, setStatus] = useState(job ? 'building' : 'edit');
+  const [adaptive, setAdaptive] = useState(false);
+  function setupError(message) {
+    setJob(null);
+    setErrors({ request: message });
+    setStatus(parsed ? 'review' : 'edit');
+  }
   const [drag, setDrag] = useState(false);
   const section = useRef(null);
   const upload = useRef(null);
@@ -247,22 +255,31 @@ export default function OnboardingForm({ onSessionReady, onWarmUp }) {
       return;
     }
     setStatus('building');
+    if (!globalThis.crypto?.randomUUID) {
+      setupError('Open the site over HTTPS or localhost to start an interview.');
+      return;
+    }
+    const pending = { key: crypto.randomUUID(), repos: repos.length > 0 };
     try {
-      const session = await createSession({
-        resumeText: parsed,
-        repoUrls: repos,
-        targetRole: targetRole.trim(),
-        questionCount: count,
-      });
-      onSessionReady({
-        ...session,
-        repoUrls: repos,
-        targetRole: targetRole.trim(),
-        questionCount: count,
-      });
+      rememberJob(pending);
+      await beginSetup(
+        {
+          resumeText: parsed,
+          repoUrls: repos,
+          targetRole: targetRole.trim(),
+          questionCount: count,
+          adaptive,
+        },
+        pending.key
+      );
+      setJob(pending);
     } catch (error) {
-      setErrors({ request: error.message });
-      setStatus('review');
+      if (!error.status) {
+        setJob(pending);
+        return;
+      }
+      rememberJob(null);
+      setupError(error.message);
     }
   }
   return (
@@ -274,18 +291,7 @@ export default function OnboardingForm({ onSessionReady, onWarmUp }) {
       className="workspace scroll-mt-0"
     >
       {status === 'building' ? (
-        <Milestone
-          id="setup-title"
-          title="Preparing your interview"
-          detail={
-            'Creating ' +
-            questionCount +
-            ' questions for ' +
-            targetRole +
-            ' from your resume' +
-            (repos.length ? ' and linked projects.' : '.')
-          }
-        />
+        <SetupProgress job={job} onReady={onSessionReady} onFail={setupError} />
       ) : (
         <form noValidate onSubmit={submit} data-step={review ? 'review' : 'edit'}>
           <div className="split mb-7 setup-heading">
@@ -338,8 +344,23 @@ export default function OnboardingForm({ onSessionReady, onWarmUp }) {
               <p className="hint">
                 {parsed.length > 5000 ? 'Preview shows the first 5,000 characters. ' : ''}Starting
                 the interview saves the full resume text with your session. You can delete the
-                session from your report.
+                session from your report. Use this browser to reopen it. The AI provider receives
+                excerpts for your questions and feedback.
               </p>
+              <label className="adaptive-choice">
+                <input
+                  type="checkbox"
+                  checked={adaptive}
+                  onChange={(e) => setAdaptive(e.target.checked)}
+                />
+                <span>
+                  <strong>Ask follow-up questions</strong>
+                  <span className="hint block mt-1">
+                    Use your answers to tailor the next question. Your interview stays at{' '}
+                    {questionCount} questions.
+                  </span>
+                </span>
+              </label>
               {errors.request && (
                 <p role="alert" className="error">
                   {errors.request} Check your details or try again.
@@ -348,6 +369,11 @@ export default function OnboardingForm({ onSessionReady, onWarmUp }) {
             </div>
           ) : (
             <fieldset disabled={reading} className="min-w-0">
+              {errors.request && (
+                <p className="error mb-4" role="alert">
+                  {errors.request}
+                </p>
+              )}
               <div className="rule pt-6">
                 <label className="label" htmlFor="resume">
                   Resume

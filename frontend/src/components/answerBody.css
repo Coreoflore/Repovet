@@ -1,0 +1,48 @@
+@import '@fontsource-variable/geist/wght-italic.css';
+
+.markdown:is(.answer-input, .answer-body) :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--paper);
+  font-weight: 650;
+  font-size: 1.08em;
+  line-height: 1.38;
+  letter-spacing: -0.018em;
+  break-after: avoid;
+}
+.markdown:is(.answer-input, .answer-body) > :is(h1, h2, h3, h4, h5, h6):not(:first-child) {
+  margin-top: 1.45em;
+}
+.markdown:is(.answer-input, .answer-body) :is(h1, h2, h3, h4, h5, h6) + * {
+  margin-top: 0.45em;
+}
+.markdown:is(.answer-input, .answer-body) blockquote {
+  border-left: 2px solid var(--acid);
+  padding-left: 1rem;
+}
+.markdown:is(.answer-input, .answer-body) li::marker {
+  color: var(--acid);
+  font-weight: 550;
+}
+.markdown:is(.answer-input, .answer-body) li {
+  padding-left: 0.2em;
+}
+.markdown:is(.answer-input, .answer-body) :is(li, blockquote) > * + * {
+  margin-top: 0.55em;
+}
+.markdown.answer-body table {
+  border-collapse: collapse;
+}
+.markdown.answer-body :is(th, td) {
+  border: 1px solid var(--line);
+  padding: 0.45em 0.7em;
+}
+@media screen {
+  .markdown.answer-body pre {
+    white-space: pre;
+  }
+}
+.markdown.answer-body code {
+  overflow-wrap: anywhere;
+}
+.markdown.answer-body del {
+  color: var(--dim);
+}

@@ -1,4 +1,12 @@
+import { memo } from 'react';
+import remarkBreaks from 'remark-breaks';
+import { formatForReading } from '../answerFormat.js';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import './answerBody.css';
+const markdownPlugins = [[remarkGfm, { singleTilde: false }]];
+
+const answerPlugins = [...markdownPlugins, remarkBreaks];
 
 const components = {
   // The pre element owns scrolling for every fenced block, including unlabelled code.
@@ -25,13 +33,36 @@ const components = {
   h1: ({ children }) => <h3>{children}</h3>,
   h2: ({ children }) => <h3>{children}</h3>,
   img: ({ src, alt }) =>
-    src ? <img src={src} alt={alt || ''} loading="lazy" referrerPolicy="no-referrer" /> : null,
+    src ? (
+      <a href={src} rel="noopener noreferrer" target="_blank">
+        {alt || 'Open image'}
+      </a>
+    ) : null,
 };
-export default function MarkdownRenderer({ text, className = '' }) {
+function MarkdownRenderer({ text, className = '', formatAnswer = false }) {
   if (typeof text !== 'string') return null;
   return (
-    <div className={'markdown ' + className}>
-      <ReactMarkdown components={components}>{text}</ReactMarkdown>
+    <div className={'markdown ' + (formatAnswer ? 'answer-body ' : '') + className}>
+      <ReactMarkdown
+        remarkPlugins={formatAnswer ? answerPlugins : markdownPlugins}
+        components={components}
+      >
+        {formatAnswer ? formatForReading(text) : text}
+      </ReactMarkdown>
     </div>
   );
 }
+
+// Quotes use inline formatting only. Never fetch resources embedded in an excerpt.
+export function QuoteContent({ text }) {
+  return (
+    <ReactMarkdown
+      remarkPlugins={markdownPlugins}
+      allowedElements={['strong', 'em', 'del', 'code', 'br']}
+      unwrapDisallowed
+    >
+      {text}
+    </ReactMarkdown>
+  );
+}
+export default memo(MarkdownRenderer);

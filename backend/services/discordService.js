@@ -1,78 +1,37 @@
-/**
- * Service to send formatted error logs directly to a Discord Webhook channel.
- */
-
-export async function sendErrorToDiscord(error, context = {}) {
-  const webhookUrl = process.env.DISCORD_WEBHOOK_URL;
-  if (!webhookUrl) return;
-
-  const stack = error.stack ? error.stack.slice(0, 1000) : 'No stack trace available';
-  const environment = process.env.NODE_ENV || 'development';
-
-  const embed = {
-    title: `🚨 Unhandled Server Error [${environment.toUpperCase()}]`,
-    color: 15158332, // Red embed color
-    fields: [
-      { name: 'Error Type', value: error.name || 'Error', inline: true },
-      { name: 'Error Message', value: error.message || 'No message provided', inline: true },
-      { name: 'Source Context', value: context.context || 'Express Middleware', inline: true },
-    ],
-    description: `**Stack Trace:**\n\`\`\`javascript\n${stack}\n\`\`\``,
-    timestamp: new Date().toISOString(),
-  };
-
-  // Add path and method fields if error occurred during an HTTP request
-  if (context.path) {
-    embed.fields.push({ name: 'Request Path', value: context.path, inline: true });
-  }
-  if (context.method) {
-    embed.fields.push({ name: 'HTTP Method', value: context.method, inline: true });
-  }
-
-  try {
-    const response = await fetch(webhookUrl, {
+import { env } from '../config/env.js';
+import { log, deadline, track } from '../utils/runtime.js';
+const recent = new Map();
+let pending = 0;
+// The caller supplies an event name only. Never forward text, identifiers or stack traces.
+const events = {
+  created: 'Interview created',
+  completed: 'Report completed',
+  limited: 'Requests throttled',
+  mail: 'Email delivery failed',
+  error: 'API error',
+  fatal: 'Process stopping',
+};
+export function notify(event) {
+  const url = ['mail', 'error', 'fatal'].includes(event)
+    ? process.env.DISCORD_WEBHOOK_URL
+    : process.env.DISCORD_LOGS_WEBHOOK_URL;
+  if (!url || !Object.hasOwn(events, event) || pending >= 3 || recent.get(event) > Date.now())
+    return;
+  recent.set(event, Date.now() + 60000);
+  pending++;
+  track(
+    fetch(url, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ embeds: [embed] }),
-    });
-
-    if (!response.ok) {
-      console.error(`Discord webhook returned status ${response.status}`);
-    }
-  } catch (err) {
-    console.error('Failed to send error alert to Discord Webhook:', err);
-  }
-}
-
-export async function sendLogToDiscord(title, description, fields = [], color = 3447003) {
-  const webhookUrl = process.env.DISCORD_LOGS_WEBHOOK_URL;
-  if (!webhookUrl) return;
-
-  const environment = process.env.NODE_ENV || 'development';
-
-  const embed = {
-    title: `${title} [${environment.toUpperCase()}]`,
-    description,
-    color,
-    fields,
-    timestamp: new Date().toISOString(),
-  };
-
-  try {
-    const response = await fetch(webhookUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ embeds: [embed] }),
-    });
-
-    if (!response.ok) {
-      console.error(`Discord logs webhook returned status ${response.status}`);
-    }
-  } catch (err) {
-    console.error('Failed to send activity log to Discord Webhook:', err);
-  }
+      redirect: 'error',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: events[event], allowed_mentions: { parse: [] } }),
+      signal: deadline(env.DISCORD_TIMEOUT_MS),
+    })
+      .then(async (res) => {
+        await res.body?.cancel();
+        if (!res.ok) log.warn({ status: res.status }, 'Notification unavailable');
+      })
+      .catch(() => log.warn('Notification failed'))
+      .finally(() => pending--)
+  );
 }

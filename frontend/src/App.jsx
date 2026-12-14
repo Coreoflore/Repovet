@@ -1,3 +1,4 @@
+import { needsReview } from './reportData.js';
 import { useEffect, useState, lazy, Suspense } from 'react';
 import {
   createBrowserRouter,
@@ -16,10 +17,31 @@ const InterviewPage = lazy(() => import('./pages/InterviewPage.jsx'));
 const ReportPage = lazy(() => import('./pages/ReportPage.jsx'));
 const ContactPage = lazy(() => import('./pages/ContactPage.jsx'));
 const historyStorageKey = 'repovet:history';
+function compact(item) {
+  const report = item.report || {};
+  return {
+    sessionId: item.sessionId,
+    targetRole: item.targetRole,
+    createdAt: item.createdAt,
+    incomplete: item.incomplete ?? needsReview({ finalReport: report }),
+    report: {
+      recommended_level: report.recommended_level,
+      answer_quality: report.answer_quality,
+      answer_reviews: Array.isArray(report.answer_reviews)
+        ? report.answer_reviews.map(({ question_id, score }) => ({ question_id, score }))
+        : [],
+    },
+  };
+}
 function readHistory() {
   try {
     const value = JSON.parse(localStorage.getItem(historyStorageKey));
-    return Array.isArray(value) ? value.filter((item) => item?.sessionId).slice(0, 6) : [];
+    return Array.isArray(value)
+      ? value
+          .filter((item) => item?.sessionId)
+          .slice(0, 6)
+          .map(compact)
+      : [];
   } catch {
     return [];
   }
@@ -51,12 +73,20 @@ function AppContent() {
   }, [pathname, hash]);
 
   function updateHistory(items) {
+    items = items.map(compact);
     setHistory(items);
     try {
       localStorage.setItem(historyStorageKey, JSON.stringify(items));
     } catch {
       /* Current-tab reports still work. */
     }
+  }
+  function replaceReport(id, report) {
+    updateHistory(
+      history.map((item) =>
+        item.sessionId === id ? { ...item, report, incomplete: undefined } : item
+      )
+    );
   }
   function remove(id) {
     updateHistory(history.filter((item) => item.sessionId !== id));
@@ -77,7 +107,14 @@ function AppContent() {
       {!home && <Header key={pathname} />}
       <main id="main" className="flex-1" tabIndex={-1}>
         <Suspense fallback={<Loading>Opening Repovet…</Loading>}>
-          <Outlet context={{ history, onAddToHistory: add, onDeleteFromHistory: remove }} />
+          <Outlet
+            context={{
+              history,
+              onAddToHistory: add,
+              onReplaceReport: replaceReport,
+              onDeleteFromHistory: remove,
+            }}
+          />
         </Suspense>
       </main>
       {!interview && <Footer />}

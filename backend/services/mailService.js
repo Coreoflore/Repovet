@@ -1,34 +1,46 @@
 import nodemailer from 'nodemailer';
-
-export async function sendContactEmail(name, email, message) {
-  // Create a transporter using SMTP transport
-  const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST || 'smtp.gmail.com',
-    port: process.env.SMTP_PORT || 587,
-    secure: process.env.SMTP_SECURE === 'true', // true for 465, false for other ports
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASS,
-    },
+import { env } from '../config/env.js';
+import { gate } from './llm/concurrency.js';
+import { notify } from './discordService.js';
+import { AppError, log } from '../utils/runtime.js';
+const admit = gate(2, 4, 3000);
+let transport;
+export function contactMessage({ name, email, message }) {
+  return {
+    from: { name: 'Repovet Contact Form', address: process.env.EMAIL_USER },
+    to: process.env.CONTACT_EMAIL || process.env.EMAIL_USER,
+    replyTo: email,
+    subject: 'New contact request from ' + name.replace(/[\r\n]/g, ' '),
+    text: 'Name: ' + name + '\nEmail: ' + email + '\n\n' + message,
+    disableFileAccess: true,
+    disableUrlAccess: true,
+  };
+}
+export function sendContactEmail(form) {
+  return admit(async () => {
+    try {
+      if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) throw Error();
+      transport ??= nodemailer.createTransport({
+        pool: true,
+        maxConnections: 2,
+        host: process.env.SMTP_HOST || 'smtp.gmail.com',
+        port: env.SMTP_PORT,
+        secure: env.SMTP_SECURE,
+        requireTLS: !env.SMTP_SECURE,
+        connectionTimeout: env.SMTP_CONNECTION_TIMEOUT_MS,
+        greetingTimeout: env.SMTP_CONNECTION_TIMEOUT_MS,
+        socketTimeout: env.SMTP_SOCKET_TIMEOUT_MS,
+        auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
+      });
+      const result = await transport.sendMail(contactMessage(form));
+      if (!result.accepted?.length) throw Error();
+    } catch {
+      log.warn('Email delivery failed');
+      notify('mail');
+      throw new AppError(500, 'MAIL_FAILED', 'Failed to send message. Please try again later.');
+    }
   });
-
-  // Verify connection configuration
-  await transporter.verify();
-
-  // Send mail with defined transport object
-  const info = await transporter.sendMail({
-    from: `"Repovet Contact Form" <${process.env.EMAIL_USER}>`,
-    to: process.env.CONTACT_EMAIL || process.env.EMAIL_USER, // The developer's email to receive the message
-    subject: `New Contact Request from ${name}`,
-    text: `Name: ${name}\nEmail: ${email}\n\nMessage:\n${message}`,
-    html: `
-      <h3>New Contact Request</h3>
-      <p><strong>Name:</strong> ${name}</p>
-      <p><strong>Email:</strong> ${email}</p>
-      <p><strong>Message:</strong></p>
-      <p>${message.replace(/\n/g, '<br>')}</p>
-    `,
-  });
-
-  return info;
+}
+export function closeMail() {
+  transport?.close();
 }

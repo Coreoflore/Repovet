@@ -42,3 +42,34 @@ export function reviewRows(session) {
 }
 
 export const planKey = (id) => 'repovet:plan:' + id;
+
+export function needsReview(session) {
+  if (typeof session.reportNeedsRetry === 'boolean') return session.reportNeedsRetry;
+  const report = session.finalReport;
+  const count = list(session.questions).length || detailCounts(report?.answer_quality)?.total;
+  if (!count) return false;
+  const rows = reviewRows(session);
+  return (
+    rows.length !== count ||
+    list(report?.answer_reviews).length !== count ||
+    rows.some(
+      ({ score, review }) =>
+        score === null || typeof review?.feedback !== 'string' || !review.feedback.trim()
+    )
+  );
+}
+
+export function reportEvidence(report, rows) {
+  const evidence = list(report.evidence).filter(Boolean);
+  if (evidence.some((item) => item.quote)) return evidence;
+  const excerpts = rows
+    .filter((row) => row.answer?.trim())
+    .slice(0, 3)
+    .map((row) => ({
+      source: 'answer',
+      claim: 'Question ' + (row.index + 1),
+      detail: 'Excerpt from your submitted answer.',
+      quote: row.answer.trim().slice(0, 200).trim(),
+    }));
+  return [...evidence, ...excerpts];
+}
